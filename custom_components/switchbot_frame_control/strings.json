@@ -49,7 +49,8 @@
           "waterfall_entity": "Notification switch (blank disables)",
           "baby_image_file": "Notification image path",
           "cloudflare_account_id": "Cloudflare account ID (optional)",
-          "cloudflare_api_token": "Cloudflare Workers AI token (optional)"
+          "cloudflare_api_token": "Cloudflare Workers AI token (optional)",
+          "panel_layout": "Frame 2 panel layout"
         }
       }
     }
