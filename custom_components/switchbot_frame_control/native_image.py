@@ -41,15 +41,24 @@ def stucki(image, indexed=False):
 
 FRAME2_SIZES=('13.3','7.1')
 PANEL_LAYOUTS=('split','linear')
+# 'standard': Floyd-Steinberg against ideal ink colours (original behaviour).
+# 'rich': the recovered app pipeline used for the 31.5-inch original — HSV
+# saturation boost and black offset (vendor_adjust), then Stucki dithering
+# against the measured ink colours. Opt-in per frame.
+COLOUR_MODES=('standard','rich')
 
-def panel_bytes(content,layout='split'):
+def panel_bytes(content,layout='split',colour='standard'):
+    if colour not in COLOUR_MODES:raise ValueError('Unknown colour mode')
     with Image.open(io.BytesIO(content)) as source:
         image=ImageOps.fit(ImageOps.exif_transpose(source).convert('RGB'),(1600,1200))
         image=image.rotate(270,expand=True)
-    palette=Image.new('P',(1,1))
-    colours=[(0,0,0),(255,255,255),(255,255,0),(255,0,0),(0,0,255),(0,255,0)]
-    palette.putpalette([v for colour in colours for v in colour]+[0]*750)
-    pixels=image.quantize(palette=palette,dither=Image.Dither.FLOYDSTEINBERG).tobytes()
+    if colour=='rich':
+        pixels=stucki(vendor_adjust(image),indexed=True).tobytes()
+    else:
+        palette=Image.new('P',(1,1))
+        colours=[(0,0,0),(255,255,255),(255,255,0),(255,0,0),(0,0,255),(0,255,0)]
+        palette.putpalette([v for colour in colours for v in colour]+[0]*750)
+        pixels=image.quantize(palette=palette,dither=Image.Dither.FLOYDSTEINBERG).tobytes()
     mapping=[0,1,2,3,5,6]+[0]*250
     packed=bytes((mapping[pixels[i]]<<4)|mapping[pixels[i+1]] for i in range(0,len(pixels),2))
     if layout=='linear':return packed
@@ -69,7 +78,7 @@ def original_large_scanlines(packed):
                 result.extend(((a&240)|((b&240)>>4),((a&15)<<4)|(b&15)))
     return bytes(result)
 
-def cloud_assets(content,model,size=None,layout='split'):
+def cloud_assets(content,model,size=None,layout='split',colour='standard'):
     """App-compatible cloud assets using an explicit panel profile.
 
     Original 13.3 and 31.5 scanline layouts come from the app's
@@ -83,8 +92,8 @@ def cloud_assets(content,model,size=None,layout='split'):
         out=io.BytesIO();image.save(out,'JPEG',quality=92);main=out.getvalue()
         thumb=image.copy();thumb.thumbnail((240,240));out=io.BytesIO();thumb.save(out,'JPEG',quality=80)
         thumbnail=out.getvalue()
-    if size=='13.3':native=panel_bytes(main)
-    elif size=='7.1':native=panel_bytes(main,layout)
+    if model=='frame2':native=panel_bytes(main,layout if size=='7.1' else 'split',colour)
+    elif size=='13.3':native=panel_bytes(main)
     else:
         if size=='7.3':image=image.rotate(270,expand=True)
         palette=Image.new('P',(1,1));colours=[(0,0,0),(255,255,255),(255,255,0),(255,0,0),(0,0,255),(0,255,0)]

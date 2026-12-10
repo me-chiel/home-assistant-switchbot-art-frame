@@ -157,3 +157,18 @@ set_library_mode:
         number:
           min: 1
           max: 255
+set_colour_mode:
+  name: Set colour processing
+  description: Choose how pictures are converted for an AI Art Frame 2. Rich uses the SwitchBot app's saturation boost and Stucki dithering against the measured ink colours. Applies to the next picture sent; stored pictures are not rewritten.
+  fields:
+    frame_id:
+      required: false
+      selector:
+        text:
+    colour_mode:
+      required: true
+      selector:
+        select:
+          options:
+            - standard
+            - rich

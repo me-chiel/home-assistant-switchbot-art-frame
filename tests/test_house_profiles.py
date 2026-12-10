@@ -39,3 +39,29 @@ class TransferTimeoutTests(unittest.TestCase):
   # 118 blocks at the observed 2.7 s each must fit; the old fixed 180 s did not.
   self.assertGreater(limit,118*2.7);self.assertEqual(limit,1180)
   self.assertEqual(Manager.native_transfer_timeout(bytes(8192)),180)
+
+class RichColourTests(unittest.IsolatedAsyncioTestCase):
+ def test_rich_colour_buffer_is_valid_and_differs_from_standard(self):
+  from test_fully_local import picture
+  out=io.BytesIO();Image.open(io.BytesIO(picture())).convert('RGB').resize((1600,1200)).save(out,'JPEG');raw=out.getvalue()
+  standard=native['panel_bytes'](raw,'split','standard');rich=native['panel_bytes'](raw,'split','rich')
+  self.assertEqual(len(rich),960000);self.assertNotEqual(rich,standard)
+  # Only the six Spectra 6 ink codes may appear in either nibble.
+  inks={0,1,2,3,5,6};self.assertTrue({b>>4 for b in rich}<=inks and {b&15 for b in rich}<=inks)
+  self.assertEqual(native['panel_bytes'](raw),standard)
+  with self.assertRaises(ValueError):native['panel_bytes'](raw,'split','vivid')
+ async def test_colour_mode_is_saved_per_frame_and_frame2_only(self):
+  from unittest.mock import AsyncMock
+  from test_controller import manager,FrameError
+  m=manager();m.config['model']='frame2';m.save_verified=AsyncMock()
+  self.assertEqual(m.colour_mode(),'standard')
+  self.assertEqual(await m.set_colour_mode('rich'),'rich');self.assertEqual(m.data['colour_mode'],'rich');m.save_verified.assert_awaited()
+  with self.assertRaises(FrameError):await m.set_colour_mode('vivid')
+  m.config['model']='frame1'
+  with self.assertRaises(FrameError):await m.set_colour_mode('standard')
+ async def test_failed_save_restores_previous_colour_mode(self):
+  from unittest.mock import AsyncMock
+  from test_controller import manager
+  m=manager();m.config['model']='frame2';m.save_verified=AsyncMock(side_effect=OSError('disk'))
+  with self.assertRaises(OSError):await m.set_colour_mode('rich')
+  self.assertEqual(m.colour_mode(),'standard');self.assertNotIn('colour_mode',m.data)

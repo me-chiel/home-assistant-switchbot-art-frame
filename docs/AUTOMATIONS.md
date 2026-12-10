@@ -26,6 +26,7 @@ Other actions:
 | --- | --- |
 | `set_connection_mode` | Set `mode: local`, `hybrid`, or `wifi` explicitly |
 | `select_image` | Select an existing stored image by `index` |
+| `set_colour_mode` | AI Art Frame 2 only: `colour_mode: standard` or `rich` for the next picture sent (same as the card's **Rich colours** switch) |
 | `repair_connection` | Explicit online reconnect using retained credentials |
 | `backup_current_picture` | Back up the selected original-frame cloud JPEG privately |
 | `reconcile_cloud_registration` | Advanced recovery of an uncertain registration |

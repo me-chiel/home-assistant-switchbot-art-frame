@@ -88,6 +88,7 @@ class FrameRegistry:
                  'height':{'7.1':1200,'7.3':480,'13.3':1200,'31.5':1440}[m.config.get('panel_size','7.3' if m.config.get('model')=='frame1' else '13.3')],
                  'layout':getattr(m,'data',{}).get('layout',{'orientation':'landscape','flipped':False}),
                  'layout_revision':getattr(m,'data',{}).get('layout_revision',0),
+                 'colour_mode':m.colour_mode() if hasattr(m,'colour_mode') else 'standard',
                  'wifi_available':bool(m.config.get('credentials_file'))} for m in self.managers.values()]
 
 MAX_FILE=8*1024*1024
@@ -179,6 +180,7 @@ class Manager:
             {'friendly_name':self.name,'frame_id':self.frame_id,'icon':'mdi:image-frame',
              'last_action':self.last_action,'error':self.error,
              'transfer':dict(self.transfer,attempts_max=3) if self.transfer else None,
+             'colour_mode':self.colour_mode(),
              'baby_picture_stored':bool(self.data['baby_indices']),
              'baby_notification_active':self.desired(),
              'manual_baby_active':bool(self.data.get('manual_baby')),
@@ -247,6 +249,30 @@ class Manager:
                     raise
             self.publish(error=self.error)
         return self.data['layout']
+
+    def colour_mode(self):
+        mode=self.data.get('colour_mode','standard')
+        return mode if mode in ('standard','rich') else 'standard'
+
+    async def set_colour_mode(self,mode):
+        """Per-frame image colour processing for Frame 2 Bluetooth uploads.
+
+        Changes only how the next picture is converted; pictures already stored
+        on the frame are not rewritten.
+        """
+        if mode not in ('standard','rich'):raise FrameError('Choose standard or rich colours')
+        if self.config.get('model','frame2')!='frame2':raise FrameError('Colour modes apply to the AI Art Frame 2 only')
+        async with self.lock:
+            if self.colour_mode()!=mode:
+                previous=self.data.get('colour_mode')
+                self.data['colour_mode']=mode
+                try:await self.save_verified()
+                except Exception:
+                    if previous is None:self.data.pop('colour_mode',None)
+                    else:self.data['colour_mode']=previous
+                    raise
+            self.publish(error=self.error)
+        return self.colour_mode()
 
     def protected_indices(self):
         indices=set(self.data['baby_indices'])
@@ -348,7 +374,7 @@ class Manager:
                 error.replacement=await self.oldest_stored(state)
                 raise error
         from .native_image import cloud_assets
-        assets=await self.hass.async_add_executor_job(cloud_assets,content,self.config.get('model','frame2'),self.config.get('panel_size'),self.config.get('panel_layout','split'))
+        assets=await self.hass.async_add_executor_job(cloud_assets,content,self.config.get('model','frame2'),self.config.get('panel_size'),self.config.get('panel_layout','split'),self.colour_mode())
         names=await self.client.upload_assets(assets)
         # Asset PUTs do not consume album slots. Recheck both capacities after
         # they finish and immediately before an irreversible registration.
@@ -552,7 +578,7 @@ class Manager:
                         if len(missing)!=1:raise FrameError('Baby image tracking needs review before restoring images')
                         if self.config.get('model')=='frame1':raise FrameError('Original-frame notification image is missing; provision it through Wi-Fi mode')
                         source=await self.read_local_baby()
-                        data=await self.hass.async_add_executor_job(panel_bytes,source,self.config.get('panel_layout','split'))
+                        data=await self.hass.async_add_executor_job(panel_bytes,source,self.config.get('panel_layout','split'),self.colour_mode())
                         await self.wait_native_idle(frame)
                         for index in missing:await asyncio.wait_for(frame.upload_native(index,data),self.native_transfer_timeout(data))
                         indices=set(await frame.indices())
@@ -677,7 +703,7 @@ class Manager:
                 if index in await frame.indices():return
         if content is not None:
             self.publish('transferring')
-            data=await self.hass.async_add_executor_job(panel_bytes,content,self.config.get('panel_layout','split'))
+            data=await self.hass.async_add_executor_job(panel_bytes,content,self.config.get('panel_layout','split'),self.colour_mode())
             done=0;packet_size=0;stage='connect'
             def progress(sent,total,size):
                 nonlocal done,packet_size
@@ -819,6 +845,8 @@ class FramesView(HomeAssistantView):
             value=await request.json()
             if not isinstance(value,dict):raise FrameError('Invalid frame preference')
             manager=self.registry.select(value.get('frame_id'))
+            if 'colour_mode' in value:
+                return web.json_response({'colour_mode':await manager.set_colour_mode(value.get('colour_mode'))})
             revision=value.get('expected_revision')
             if type(revision) is not int or revision<0:
                 raise FrameError('Reload this dashboard before saving frame orientation')
@@ -982,6 +1010,11 @@ async def async_setup(hass,config):
     hass.services.async_register(DOMAIN,'set_layout',set_layout,schema=vol.Schema({
         vol.Required('frame_id'):cv.slug,vol.Required('orientation'):vol.In(['landscape','portrait']),
         vol.Required('flipped'):cv.boolean}))
+    async def set_colour_mode(call):
+        try:await target(call).set_colour_mode(call.data['colour_mode'])
+        except FrameError as error:raise HomeAssistantError(str(error)) from None
+    hass.services.async_register(DOMAIN,'set_colour_mode',set_colour_mode,schema=vol.Schema({
+        vol.Optional('frame_id'):cv.slug,vol.Required('colour_mode'):vol.In(['standard','rich'])}))
     async def select_image(call):
         try:await target(call).select_image(call.data['index'])
         except FrameError as error:raise HomeAssistantError(str(error)) from None

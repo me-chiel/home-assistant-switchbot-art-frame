@@ -1,3 +1,7 @@
+# 0.7.2-beta.1-7in.5 (fork) — 11 December 2026
+
+- Optional per-frame **Rich colours** switch for the AI Art Frame 2 (card, and `set_colour_mode` action). It uses the recovered app pipeline already used for the 31.5-inch original: HSV saturation boost and black offset, then Stucki dithering against the measured ink colours. Default stays `standard`. Applies to the next picture sent; preparation takes a few seconds longer.
+
 # 0.7.2-beta.1-7in.4 (fork) — 10 December 2026
 
 - Fix: Bluetooth transfers were cut off at a fixed 180 s. Over a ~3 KB/s link (ESPHome proxy) that stopped every 960 KB Frame 2 upload at 54% while the frame was still acknowledging blocks. The limit now scales with image size (10 s per 8 KB block, minimum 180 s).
