@@ -10,7 +10,7 @@ class FrameUploadCard extends HTMLElement {
       textarea{box-sizing:border-box;width:100%;min-height:110px;padding:12px;font:inherit;border-radius:8px;margin:8px 0;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color)}button{padding:12px 18px;border:0;border-radius:8px;background:var(--primary-color);color:var(--text-primary-color);font:inherit;cursor:pointer}
       button[aria-pressed="true"]{outline:3px solid var(--primary-text-color)}button:disabled{opacity:.5;cursor:wait}img{max-width:100%;max-height:240px;object-fit:contain;display:none;margin:12px auto}
       select{padding:10px;font:inherit;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:8px}.layout{display:flex;gap:12px;align-items:center;flex-wrap:wrap}p{line-height:1.5}.status{color:var(--secondary-text-color)}
-      .send-progress-wrap{display:flex;align-items:center;gap:10px;margin:18px 0}.send-progress-wrap[hidden]{display:none}.send-progress{height:14px;flex:1;overflow:hidden;border-radius:9px;background:var(--divider-color,#ddd)}.send-progress-fill{height:100%;width:40%;border-radius:inherit;background:var(--primary-color,#03a9f4);animation:frame-progress 1.5s ease-in-out infinite}.send-progress[data-determinate="true"] .send-progress-fill{animation:none;transform:none;transition:width .5s ease}.colour-row{margin:12px 0}.colour-row[hidden]{display:none}.colour-label{display:inline-flex;gap:8px;align-items:center;cursor:pointer}.colour-help{margin:4px 0 0;color:var(--secondary-text-color);font-size:.9em}.colour-help[data-error="true"]{color:var(--error-color,#b3261e)}.send-pct{min-width:5em;font-variant-numeric:tabular-nums;color:var(--secondary-text-color)}.send-pct:empty{display:none}.send-progress[data-complete="true"] .send-progress-fill{width:100%;animation:none;background:var(--success-color,#238636)}.send-check{color:var(--success-color,#238636);font-size:22px}.progress-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.send-error,.cleanup-error,.result,.status{color:var(--error-color,#b3261e)}.send-error:empty,.cleanup-error:empty,.result:empty,.status:empty{display:none}@keyframes frame-progress{from{transform:translateX(-110%)}to{transform:translateX(350%)}}@media(prefers-reduced-motion:reduce){.send-progress:not([data-complete="true"]) .send-progress-fill{animation:none;transform:translateX(75%)}}
+      .send-progress-wrap{display:flex;align-items:center;gap:10px;margin:18px 0}.send-progress-wrap[hidden]{display:none}.send-progress{height:14px;flex:1;overflow:hidden;border-radius:9px;background:var(--divider-color,#ddd)}.send-progress-fill{height:100%;width:40%;border-radius:inherit;background:var(--primary-color,#03a9f4);animation:frame-progress 1.5s ease-in-out infinite}.send-progress[data-determinate="true"] .send-progress-fill{animation:none;transform:none;transition:width .5s ease}.colour-row{margin:12px 0}.colour-row[hidden]{display:none}.colour-label{display:inline-flex;gap:8px;align-items:center;cursor:pointer}.colour-help{margin:4px 0 0;color:var(--secondary-text-color);font-size:.9em}.colour-help[data-error="true"]{color:var(--error-color,#b3261e)}.send-progress-wrap{flex-wrap:wrap}.send-pct{flex-basis:100%;order:3;font-size:.9em;font-variant-numeric:tabular-nums;color:var(--secondary-text-color)}.send-pct:empty{display:none}.send-progress[data-complete="true"] .send-progress-fill{width:100%;animation:none;background:var(--success-color,#238636)}.send-check{color:var(--success-color,#238636);font-size:22px}.progress-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.send-error,.cleanup-error,.result,.status{color:var(--error-color,#b3261e)}.send-error:empty,.cleanup-error:empty,.result:empty,.status:empty{display:none}@keyframes frame-progress{from{transform:translateX(-110%)}to{transform:translateX(350%)}}@media(prefers-reduced-motion:reduce){.send-progress:not([data-complete="true"]) .send-progress-fill{animation:none;transform:translateX(75%)}}
       </style><div class="body"><label for="frame">Destination frame</label><select id="frame" aria-label="Destination frame" disabled><option>Loading frames…</option></select><p class="frame-result" role="status" aria-live="polite"></p><p class="connection-state" role="status"></p><div class="layout"><button class="mode-local">Bluetooth only</button><button class="mode-hybrid">Prefer Bluetooth</button><button class="mode-wifi">Wi-Fi only</button></div><p class="connection-note"></p><p class="notification-state"></p><div class="notification-controls" hidden><button class="show-baby">Show baby asleep picture</button> <button class="restore-normal">Restore normal slideshow</button></div><p>Choose a picture. Large images are automatically resized and converted to JPEG for the chosen frame orientation. Picture delivery uses the connection mode shown above. Wi-Fi mode uses SwitchBot’s cloud.</p>
       <label for="description">Describe a new picture</label><textarea id="description" maxlength="2048" placeholder="A cosy woodland cottage beneath a starry sky" aria-label="Picture description"></textarea><button class="generate">Generate picture</button><p class="generation" role="status" aria-live="polite"></p><p>Or upload a picture:</p><input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose artwork">
       <div class="layout"><label for="orientation">Frame orientation</label><select id="orientation" aria-label="Frame orientation"><option value="landscape">Landscape — horizontal</option><option value="portrait">Portrait — vertical</option></select></div><div class="colour-row" hidden><label class="colour-label"><input type="checkbox" class="rich-colour" role="switch" aria-describedby="colour-help"> Rich colours</label><p id="colour-help" class="colour-help">Brighter, more saturated colours using the SwitchBot app’s colour processing. Preparing takes a few seconds longer. Applies to the next picture you send.</p></div><details><summary>Advanced: frame mounting calibration</summary><p>Saved for this frame, not a photo edit. Changes affect transport only; the preview stays in photo orientation.</p><button class="flip" aria-pressed="false">Mounting correction: 180°</button></details><p class="orientation-note">Choose how the frame is standing. The preview shows the photo centre crop before hardware mounting correction.</p><img alt="Selected artwork preview"><button class="send" disabled>Send to frame</button>
@@ -376,8 +376,18 @@ class FrameUploadCard extends HTMLElement {
     return {kind:'pending',label:(labels[d.phase]||'Delivery pending')+`; download attempts ${d.download_attempts||0}, selection attempts ${d.selection_attempts||0}; percentage unknown`};
   }
   liveTransfer(state){
-    const t=state?.attributes?.transfer;
-    if(!t||!['transferring','retrying_local_transfer','waiting_for_frame'].includes(state.state)||!Number.isFinite(t.total)||t.total<=0)return null;
+    const t=state?.attributes?.transfer,step=state?.attributes?.delivery_step;
+    const active=['uploading','transferring','retrying_local_transfer','waiting_for_frame'].includes(state?.state);
+    const prefix=step&&Number.isInteger(step.number)&&Number.isInteger(step.of)?`Step ${step.number} of ${step.of}`:'';
+    if(active&&step&&step.key!=='send'){
+      // Steps without a byte count: name the step; the bar keeps its sliding animation.
+      let detail=step.label||'Working';
+      if(step.key==='check'&&Number.isInteger(step.checks))detail+=step.busy?` (frame busy, check ${step.checks})`:` (check ${Math.min(step.checks,step.checks_min||step.checks)} of ${step.checks_min||step.checks})`;
+      if(state.state==='retrying_local_transfer')detail+=' · retrying';
+      const label=[prefix,detail].filter(Boolean).join(' · ');
+      return {pct:null,label,short:label};
+    }
+    if(!t||!active||!Number.isFinite(t.total)||t.total<=0)return null;
     const pct=Math.max(0,Math.min(100,Math.floor((t.sent||0)*100/t.total)));
     let eta='';
     if(t.rate>0&&t.sent<t.total){
@@ -386,17 +396,19 @@ class FrameUploadCard extends HTMLElement {
     }
     const kb=t.rate>0?`${(t.rate/1024).toFixed(1)} KB/s`:'';
     const attempt=t.attempts_max>1&&t.attempt>1?`attempt ${t.attempt}/${t.attempts_max}`:'';
-    const label=['Sending over Bluetooth: '+pct+'%',attempt,kb,eta].filter(Boolean).join(' · ');
-    return {pct,label,short:[pct+'%',eta].filter(Boolean).join(' · ')};
+    const label=[prefix,'Sending over Bluetooth: '+pct+'%',attempt,kb,eta].filter(Boolean).join(' · ');
+    return {pct,label,short:[prefix,pct+'%',eta].filter(Boolean).join(' · ')};
   }
   renderSendFeedback(frame,state){
     const live=this.liveTransfer(state),pctEl=this.shadowRoot.querySelector('.send-pct')||{};
     if(live){
       const bar=this.shadowRoot.querySelector('.send-progress');
       this.shadowRoot.querySelector('.send-progress-wrap').hidden=false;
-      bar.dataset.complete='false';bar.dataset.determinate='true';
-      const fill=this.shadowRoot.querySelector('.send-progress-fill');if(fill?.style)fill.style.width=live.pct+'%';
-      bar.setAttribute('aria-valuenow',String(live.pct));bar.setAttribute('aria-valuetext',live.label);
+      const determinate=live.pct!==null;
+      bar.dataset.complete='false';bar.dataset.determinate=String(determinate);
+      const fill=this.shadowRoot.querySelector('.send-progress-fill');if(fill?.style)fill.style.width=determinate?live.pct+'%':'';
+      if(determinate)bar.setAttribute('aria-valuenow',String(live.pct));else bar.removeAttribute('aria-valuenow');
+      bar.setAttribute('aria-valuetext',live.label);
       this.shadowRoot.querySelector('.send-check').hidden=true;
       pctEl.textContent=live.short;pctEl.title=live.label;
       this.shadowRoot.querySelector('.progress-sr').textContent=live.label;

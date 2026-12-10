@@ -159,7 +159,7 @@ class Manager:
         self.error=None;self.status='ready';self.last_action='';self.source=''
         self.local_key=None
         self.last_transport='';self.last_storage_verified=False
-        self.transfer=None
+        self.transfer=None;self.step=None
 
     @staticmethod
     def native_transfer_timeout(data):
@@ -181,6 +181,7 @@ class Manager:
              'last_action':self.last_action,'error':self.error,
              'transfer':dict(self.transfer,attempts_max=3) if self.transfer else None,
              'colour_mode':self.colour_mode(),
+             'delivery_step':dict(self.step) if getattr(self,'step',None) else None,
              'baby_picture_stored':bool(self.data['baby_indices']),
              'baby_notification_active':self.desired(),
              'manual_baby_active':bool(self.data.get('manual_baby')),
@@ -253,6 +254,16 @@ class Manager:
     def colour_mode(self):
         mode=self.data.get('colour_mode','standard')
         return mode if mode in ('standard','rich') else 'standard'
+
+    STEPS={'connect':(1,'Connecting to the frame'),'prepare':(2,'Preparing picture'),
+           'check':(3,'Checking the frame is ready'),'send':(4,'Sending over Bluetooth'),
+           'select':(5,'Storing and selecting the picture')}
+    def set_step(self,key,status=None,**extra):
+        """Publish which delivery step is running, so the card can say what it waits for."""
+        number,label=self.STEPS[key]
+        if key=='prepare' and self.colour_mode()=='rich':label='Preparing rich colours'
+        self.step={'key':key,'number':number,'of':len(self.STEPS),'label':label,**extra}
+        self.publish(status,error=self.error)
 
     async def set_colour_mode(self,mode):
         """Per-frame image colour processing for Frame 2 Bluetooth uploads.
@@ -491,6 +502,7 @@ class Manager:
 
     async def report_failure(self,error):
         message=str(error) if isinstance(error,FrameError) else 'Frame operation failed; check Home Assistant logs'
+        self.step=None
         if not isinstance(error,FrameError):
             # The user is told to check the logs, so the cause must actually be logged.
             __import__('logging').getLogger('custom_components.switchbot_frame_control').error(
@@ -695,7 +707,9 @@ class Manager:
                 self.data['last_download_wait']=transitions;await self.save()
             quiet=0 if state==1 else quiet+1
             self.last_action='Waiting for the frame image downloader to finish' if state==1 else 'Checking the frame is ready for a complete local transfer'
-            self.publish('waiting_for_frame')
+            if getattr(self,'step',None):
+                self.set_step('check','waiting_for_frame',checks=attempt+1,checks_min=8,busy=state==1)
+            else:self.publish('waiting_for_frame')
             if attempt>=7 and quiet>=3:return
             await asyncio.sleep(2)
         raise FrameError('The frame is still downloading another picture. No Bluetooth image write was started; retry this saved picture later')
@@ -707,7 +721,8 @@ class Manager:
             async with await self.local_connection() as frame:
                 if index in await frame.indices():return
         if content is not None:
-            self.publish('transferring')
+            if getattr(self,'step',None):self.set_step('prepare','transferring')
+            else:self.publish('transferring')
             data=await self.hass.async_add_executor_job(panel_bytes,content,self.config.get('panel_layout','split'),self.colour_mode())
             done=0;packet_size=0;stage='connect'
             def progress(sent,total,size):
@@ -727,8 +742,10 @@ class Manager:
                         stage='download idle check'
                         await self.wait_native_idle(frame)
                         stage='image transfer'
+                        if getattr(self,'step',None):self.set_step('send','transferring')
                         await asyncio.wait_for(frame.upload_native(index,data,progress),self.native_transfer_timeout(data))
                         stage='final storage check'
+                        if getattr(self,'step',None):self.set_step('select','transferring')
                         if index not in await frame.indices():
                             raise FrameError('Bluetooth transfer finished but the picture was not confirmed in frame storage')
                     self.data['last_transfer']={'index':index,'attempts':attempt+1,'failures':failures,'bytes':len(data)}
@@ -815,9 +832,11 @@ class Manager:
                     try:
                         async with await self.local_connection() as frame:await frame.indices()
                     except (FrameError,RuntimeError,asyncio.TimeoutError):return await self.deliver_cloud_art(content)
+                self.set_step('connect','uploading')
                 index=await self.art_index(content)
                 if self.local_key:
                     await self.ensure_local_art(index,content)
+                    self.set_step('select','transferring')
                     if self.desired():
                         self.schedule()
                         raise FrameError('Picture stored; baby notification became active, so artwork was not selected')
@@ -828,7 +847,7 @@ class Manager:
                             raise FrameError('The frame did not confirm the selected artwork')
                 async with await self.local_connection() as frame:
                     self.data['normal_indices']=sorted(set(await frame.indices())-set(self.data['baby_indices']))
-                await self.save();self.last_transport='Bluetooth';self.last_storage_verified=True;self.last_action='Uploaded artwork selected';self.publish('art_selected')
+                await self.save();self.last_transport='Bluetooth';self.last_storage_verified=True;self.last_action='Uploaded artwork selected';self.step=None;self.publish('art_selected')
                 return {'sent':True,'local_storage_verified':True,'display_verified':False,'transport':'Bluetooth','cloud_upload':False}
             except Exception as error:
                 if override_applied and self.data.get('art_override'):

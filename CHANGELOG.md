@@ -1,3 +1,7 @@
+# 0.7.2-beta.1-7in.7 (fork) — 11 December 2026
+
+- The card names every step of a Bluetooth delivery ("Step 3 of 5 · Checking the frame is ready (check 3 of 8)"), so the wait before sending is no longer silent: connecting, preparing (rich) colours, checking the frame is idle, sending with percentage, storing and selecting. New `delivery_step` status attribute.
+
 # 0.7.2-beta.1-7in.6 (fork) — 11 December 2026
 
 - Fix: unexpected failures told the user to "check Home Assistant logs" but were never logged. They are now logged at ERROR level with a traceback.

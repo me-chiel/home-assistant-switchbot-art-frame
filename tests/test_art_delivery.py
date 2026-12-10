@@ -80,3 +80,23 @@ class ReconnectTests(unittest.IsolatedAsyncioTestCase):
   m=manager();f=Frame([7],'01000700');f.upload_native=AsyncMock(side_effect=[ConnectionError('lost'),None]);m.local_connection=AsyncMock(return_value=f)
   with patch('asyncio.sleep',new=AsyncMock()):await m.ensure_local_art(7,picture())
   self.assertEqual([c.args[0] for c in f.upload_native.await_args_list],[7,7]);self.assertEqual(m.data['last_transfer']['attempts'],2);f.show.assert_not_awaited()
+
+class DeliveryStepTests(unittest.IsolatedAsyncioTestCase):
+ async def test_successful_upload_reports_each_step_in_order_then_clears(self):
+  m=manager();m.local_key={'key':'private'};m.art_index=AsyncMock(return_value=7)
+  f=Frame([7],'01000700');f.upload_native=AsyncMock();m.local_connection=AsyncMock(return_value=f)
+  seen=[];original=m.set_step
+  def record(key,status=None,**extra):seen.append(key);original(key,status,**extra)
+  m.set_step=record
+  result=await m.upload(picture())
+  self.assertTrue(result['sent']);self.assertEqual(seen[:4],['connect','prepare','send','select']);self.assertIsNone(m.step)
+ async def test_failure_clears_the_step(self):
+  m=manager();m.local_key={'key':'private'};m.art_index=AsyncMock(return_value=7)
+  f=Frame([],'01000700');f.upload_native=AsyncMock(side_effect=FrameError('Transfer interrupted'));m.local_connection=AsyncMock(return_value=f)
+  with patch('asyncio.sleep',new=AsyncMock()):
+   with self.assertRaises(FrameError):await m.upload(picture())
+  self.assertIsNone(m.step);self.assertEqual(m.status,'error')
+ async def test_rich_colour_mode_names_the_preparation_step(self):
+  m=manager();m.data['colour_mode']='rich';m.step={'key':'connect'}
+  m.set_step('prepare','transferring')
+  self.assertEqual(m.step['label'],'Preparing rich colours');self.assertEqual((m.step['number'],m.step['of']),(2,5))
