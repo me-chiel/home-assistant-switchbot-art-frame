@@ -158,6 +158,7 @@ class Manager:
         self.error=None;self.status='ready';self.last_action='';self.source=''
         self.local_key=None
         self.last_transport='';self.last_storage_verified=False
+        self.transfer=None
 
     @callback
     def publish(self,status=None,error=None):
@@ -166,6 +167,7 @@ class Manager:
         self.hass.states.async_set(self.entity_id,self.status,
             {'friendly_name':self.name,'frame_id':self.frame_id,'icon':'mdi:image-frame',
              'last_action':self.last_action,'error':self.error,
+             'transfer':dict(self.transfer,attempts_max=3) if self.transfer else None,
              'baby_picture_stored':bool(self.data['baby_indices']),
              'baby_notification_active':self.desired(),
              'manual_baby_active':bool(self.data.get('manual_baby')),
@@ -669,11 +671,15 @@ class Manager:
             def progress(sent,total,size):
                 nonlocal done,packet_size
                 done=sent;packet_size=size
+                t=self.transfer or {};elapsed=time.time()-t.get('started',time.time())
+                self.transfer={**t,'progress':sent*100//total,'sent':sent,'total':total,
+                    'rate':int(sent/elapsed) if elapsed>0 and sent else None}
                 self.last_action=f'Sending artwork locally: {sent*100//total}%'
                 self.publish('transferring')
             failures=[]
             for attempt in range(3):
                 done=0;stage='connect'
+                self.transfer={'progress':0,'sent':0,'total':len(data),'attempt':attempt+1,'started':time.time(),'rate':None}
                 try:
                     async with await self.local_connection() as frame:
                         stage='download idle check'
@@ -684,13 +690,16 @@ class Manager:
                         if index not in await frame.indices():
                             raise FrameError('Bluetooth transfer finished but the picture was not confirmed in frame storage')
                     self.data['last_transfer']={'index':index,'attempts':attempt+1,'failures':failures,'bytes':len(data)}
+                    self.transfer=None
                     await self.save();break
-                except FrameError:raise
+                except FrameError:
+                    self.transfer=None;raise
                 except Exception as error:
                     failures.append({'stage':stage,'progress':done*100//len(data),'error':type(error).__name__})
                     self.data['last_transfer']={'index':index,'attempts':attempt+1,'failures':failures,'bytes':len(data)}
                     await self.save()
                     if attempt==2:
+                        self.transfer=None
                         detail=str(error) if isinstance(error,RuntimeError) and str(error).startswith('Bluetooth image transfer ') else type(error).__name__
                         raise FrameError(f'Bluetooth {stage} failed after 3 attempts: {detail}. Last progress {done*100//len(data)}%, packet size {packet_size}. The same local slot is reserved for retry') from None
                     self.last_action=f'Reconnecting for local transfer attempt {attempt+2}/3; reusing the same picture slot'

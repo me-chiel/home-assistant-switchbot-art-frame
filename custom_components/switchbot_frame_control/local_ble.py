@@ -79,7 +79,7 @@ class LocalFrame:
    await send(0,index.to_bytes(4,'big')+len(data).to_bytes(4,'big'))
    phase='data'
    for offset in range(0,len(data),8192):
-    if offset%(8192*8)==0 and progress:progress(offset,len(data),chunk_size)
+    if offset==0 and progress:progress(0,len(data),chunk_size)
     block=data[offset:offset+8192]
     metadata=offset.to_bytes(4,'big')+len(block).to_bytes(4,'big')+block
     for attempt in range(3):
@@ -87,7 +87,10 @@ class LocalFrame:
       await send(1,metadata);break
      except (asyncio.TimeoutError,RuntimeError):
       if attempt==2:raise
+      _LOGGER.debug('Frame block at offset %s not acknowledged (try %s/3); resending',offset,attempt+1)
       await asyncio.sleep(0.1)
+    # Report each acknowledged 8 KB block so the dashboard can show real progress.
+    if progress:progress(offset+len(block),len(data),chunk_size)
    offset=len(data);phase='finish'
    await send(2,b'\0'*4+len(data).to_bytes(4,'big')+crc16(data).to_bytes(2,'big'))
    self._transfer_ack_timeout=20
