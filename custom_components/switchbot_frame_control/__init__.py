@@ -160,6 +160,17 @@ class Manager:
         self.last_transport='';self.last_storage_verified=False
         self.transfer=None
 
+    @staticmethod
+    def native_transfer_timeout(data):
+        """Whole-transfer limit that scales with size.
+
+        A fixed 180 s cut slow Bluetooth links (about 3 KB/s through an ESPHome
+        proxy) off at 54% while the frame was still acknowledging every block.
+        Allow 10 s per 8 KB block, never less than the original 180 s; each block
+        still has its own 20 s acknowledgement timeout, so a dead link fails fast.
+        """
+        return max(180,(len(data)+8191)//8192*10)
+
     @callback
     def publish(self,status=None,error=None):
         if status:self.status=status
@@ -543,7 +554,7 @@ class Manager:
                         source=await self.read_local_baby()
                         data=await self.hass.async_add_executor_job(panel_bytes,source,self.config.get('panel_layout','split'))
                         await self.wait_native_idle(frame)
-                        for index in missing:await asyncio.wait_for(frame.upload_native(index,data),180)
+                        for index in missing:await asyncio.wait_for(frame.upload_native(index,data),self.native_transfer_timeout(data))
                         indices=set(await frame.indices())
                         if not missing.issubset(indices):raise FrameError('The frame did not confirm the restored baby picture')
                 self.data['normal_indices']=sorted(indices-set(self.data['baby_indices']))
@@ -685,7 +696,7 @@ class Manager:
                         stage='download idle check'
                         await self.wait_native_idle(frame)
                         stage='image transfer'
-                        await asyncio.wait_for(frame.upload_native(index,data,progress),180)
+                        await asyncio.wait_for(frame.upload_native(index,data,progress),self.native_transfer_timeout(data))
                         stage='final storage check'
                         if index not in await frame.indices():
                             raise FrameError('Bluetooth transfer finished but the picture was not confirmed in frame storage')

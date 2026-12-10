@@ -1,3 +1,9 @@
+# 0.7.2-beta.1-7in.4 (fork) — 10 December 2026
+
+- Fix: Bluetooth transfers were cut off at a fixed 180 s. Over a ~3 KB/s link (ESPHome proxy) that stopped every 960 KB Frame 2 upload at 54% while the frame was still acknowledging blocks. The limit now scales with image size (10 s per 8 KB block, minimum 180 s).
+- The dashboard card shows real Bluetooth progress: percentage, attempt number, speed and estimated time left.
+- Debug logging of every transfer block and the frame's reply.
+
 # 0.7.2-beta.1-7in.1 (fork) — 10 December 2026
 
 - Add the 7.1-inch AI Art Frame 2 as a selectable size. It has the same 1600x1200 resolution and 960,000-byte buffer as the 13.3-inch.

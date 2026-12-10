@@ -31,3 +31,11 @@ class Tests(unittest.TestCase):
   linear=native['panel_bytes'](main,'linear')
   self.assertEqual(len(linear),960000);self.assertEqual(sorted(split),sorted(linear))
   with self.assertRaises(ValueError):native['panel_bytes'](main,'other')
+
+class TransferTimeoutTests(unittest.TestCase):
+ def test_whole_transfer_limit_scales_with_slow_links(self):
+  from test_controller import Manager
+  limit=Manager.native_transfer_timeout(bytes(960000))
+  # 118 blocks at the observed 2.7 s each must fit; the old fixed 180 s did not.
+  self.assertGreater(limit,118*2.7);self.assertEqual(limit,1180)
+  self.assertEqual(Manager.native_transfer_timeout(bytes(8192)),180)
