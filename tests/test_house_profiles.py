@@ -65,3 +65,17 @@ class RichColourTests(unittest.IsolatedAsyncioTestCase):
   m=manager();m.config['model']='frame2';m.save_verified=AsyncMock(side_effect=OSError('disk'))
   with self.assertRaises(OSError):await m.set_colour_mode('rich')
   self.assertEqual(m.colour_mode(),'standard');self.assertNotIn('colour_mode',m.data)
+
+class FailureLoggingTests(unittest.IsolatedAsyncioTestCase):
+ async def test_unexpected_failure_is_logged_with_traceback(self):
+  from test_controller import manager,FrameError
+  m=manager()
+  try:raise KeyError('missing')
+  except KeyError as error:failure=error
+  with self.assertLogs('custom_components.switchbot_frame_control',level='ERROR') as logs:await m.report_failure(failure)
+  self.assertIn('KeyError',logs.output[0]);self.assertIn('Traceback',logs.output[0])
+  self.assertEqual(m.error if hasattr(m,'error') else None,'Frame operation failed; check Home Assistant logs')
+ async def test_expected_frame_error_is_not_logged_as_crash(self):
+  from test_controller import manager,FrameError
+  m=manager()
+  with self.assertNoLogs('custom_components.switchbot_frame_control',level='ERROR'):await m.report_failure(FrameError('Choose a frame'))

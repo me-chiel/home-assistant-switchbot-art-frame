@@ -491,6 +491,11 @@ class Manager:
 
     async def report_failure(self,error):
         message=str(error) if isinstance(error,FrameError) else 'Frame operation failed; check Home Assistant logs'
+        if not isinstance(error,FrameError):
+            # The user is told to check the logs, so the cause must actually be logged.
+            __import__('logging').getLogger('custom_components.switchbot_frame_control').error(
+                'Frame %s operation failed: %s: %s',self.frame_id,type(error).__name__,error,
+                exc_info=(type(error),error,error.__traceback__))
         self.last_action='Operation failed'
         self.last_storage_verified=False
         self.publish('error',message)

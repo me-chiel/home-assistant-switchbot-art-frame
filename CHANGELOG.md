@@ -1,3 +1,7 @@
+# 0.7.2-beta.1-7in.6 (fork) — 11 December 2026
+
+- Fix: unexpected failures told the user to "check Home Assistant logs" but were never logged. They are now logged at ERROR level with a traceback.
+
 # 0.7.2-beta.1-7in.5 (fork) — 11 December 2026
 
 - Optional per-frame **Rich colours** switch for the AI Art Frame 2 (card, and `set_colour_mode` action). It uses the recovered app pipeline already used for the 31.5-inch original: HSV saturation boost and black offset, then Stucki dithering against the measured ink colours. Default stays `standard`. Applies to the next picture sent; preparation takes a few seconds longer.
