@@ -3,8 +3,10 @@ Adapted protocol from sblibs/pySwitchbot (MIT) and SwitchBot's device module.
 No HTTP or cloud fallback. Responses use firmware's truncated GCM tag.
 """
 import asyncio
+import logging
 from cryptography.hazmat.primitives.ciphers import Cipher,algorithms,modes
 from bleak import BleakClient
+_LOGGER=logging.getLogger(__name__)
 RX='cba20003-224d-11e6-9fb8-0002a5d5c51b';TX='cba20002-224d-11e6-9fb8-0002a5d5c51b'
 def crc16(data):
  crc=0xffff
@@ -65,10 +67,13 @@ class LocalFrame:
    if characteristic.max_write_without_response_size>20:break
    await asyncio.sleep(0.5)
   chunk_size=await self.transfer_size()
+  _LOGGER.debug('Frame transfer start: slot %s, %s bytes, packet size %s, adapter %s',index,len(data),chunk_size,getattr(getattr(self.client,'_backend',None),'_device_path',None) or getattr(self.client,'address',None))
   offset=0;phase='start'
   async def send(phase,metadata):
    self._transfer_ack_timeout=40 if phase==2 else 20
+   _LOGGER.debug('Frame transfer phase %s: sending %s bytes of metadata (offset %s)',phase,len(metadata),offset)
    reply=await self.raw(transfer_packet(phase,metadata))
+   _LOGGER.debug('Frame transfer phase %s reply at offset %s: %s',phase,offset,reply[:16].hex() if reply else None)
    if not reply or reply[0]!=1:raise RuntimeError('Frame rejected Bluetooth image block: '+reply[:12].hex())
   try:
    await send(0,index.to_bytes(4,'big')+len(data).to_bytes(4,'big'))
