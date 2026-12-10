@@ -1,3 +1,7 @@
+# 0.7.2-beta.1-7in.8 (fork) — 11 December 2026
+
+- **Previous / Next** buttons in the card for an AI Art Frame 2: show a picture already stored on the frame over Bluetooth, without uploading anything. They step through pictures sent from Home Assistant, wrap around and skip the notification picture. New `step_image` action (`direction: previous|next`, `scope: uploads|all`) returns the position and slot.
+
 # 0.7.2-beta.1-7in.7 (fork) — 11 December 2026
 
 - The card names every step of a Bluetooth delivery ("Step 3 of 5 · Checking the frame is ready (check 3 of 8)"), so the wait before sending is no longer silent: connecting, preparing (rich) colours, checking the frame is idle, sending with percentage, storing and selecting. New `delivery_step` status attribute.

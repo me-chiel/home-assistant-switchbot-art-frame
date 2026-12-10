@@ -26,6 +26,7 @@ Other actions:
 | --- | --- |
 | `set_connection_mode` | Set `mode: local`, `hybrid`, or `wifi` explicitly |
 | `select_image` | Select an existing stored image by `index` |
+| `step_image` | AI Art Frame 2 only: `direction: previous` or `next` shows a stored picture without uploading; `scope: uploads` (default, pictures sent from Home Assistant) or `all` |
 | `set_colour_mode` | AI Art Frame 2 only: `colour_mode: standard` or `rich` for the next picture sent (same as the card's **Rich colours** switch) |
 | `repair_connection` | Explicit online reconnect using retained credentials |
 | `backup_current_picture` | Back up the selected original-frame cloud JPEG privately |

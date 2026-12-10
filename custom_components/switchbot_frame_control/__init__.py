@@ -159,7 +159,7 @@ class Manager:
         self.error=None;self.status='ready';self.last_action='';self.source=''
         self.local_key=None
         self.last_transport='';self.last_storage_verified=False
-        self.transfer=None;self.step=None
+        self.transfer=None;self.step=None;self.browse=None
 
     @staticmethod
     def native_transfer_timeout(data):
@@ -182,6 +182,7 @@ class Manager:
              'transfer':dict(self.transfer,attempts_max=3) if self.transfer else None,
              'colour_mode':self.colour_mode(),
              'delivery_step':dict(self.step) if getattr(self,'step',None) else None,
+             'browse':dict(self.browse) if getattr(self,'browse',None) else None,
              'baby_picture_stored':bool(self.data['baby_indices']),
              'baby_notification_active':self.desired(),
              'manual_baby_active':bool(self.data.get('manual_baby')),
@@ -467,6 +468,38 @@ class Manager:
                     else:await self.client.show(index,self.config.get('model','frame2'))
                     self.last_transport='SwitchBot cloud / Wi-Fi';self.last_storage_verified=False
             self.last_action='Stored picture selection requested';self.publish('art_selected' if frame else 'cloud_request_accepted')
+
+    async def step_image(self,direction,scope='uploads'):
+        """Show the previous or next picture already stored on an AI Art Frame 2.
+
+        Nothing is uploaded: one Bluetooth connection reads the catalogue and the
+        current selection, then selects the neighbouring slot and verifies it.
+        scope 'uploads' steps through pictures this integration sent; 'all'
+        steps through every stored picture. The notification picture is skipped.
+        """
+        if direction not in ('previous','next'):raise FrameError('Choose previous or next')
+        if scope not in ('uploads','all'):raise FrameError('Choose uploads or all')
+        if self.config.get('model','frame2')!='frame2':raise FrameError('Previous and next need an AI Art Frame 2')
+        if not self.local_key:raise FrameError('Previous and next need the local Bluetooth connection')
+        async with self.lock:
+            async with await self.local_connection() as frame:
+                present=set(await frame.indices())-set(self.data.get('baby_indices',[]))
+                if scope=='uploads':present&=set(self.data.get('local_art_uploads',{}).values())
+                order=sorted(present)
+                if not order:raise FrameError('No stored pictures to step through' if scope=='all' else 'No pictures sent from Home Assistant are stored on the frame yet')
+                value=bytes.fromhex(await frame.mode_info())
+                current=int.from_bytes(value[2:4],'little') if len(value)>=4 and value[0]==1 and value[1]==0 else None
+                if current in order:
+                    position=(order.index(current)+(1 if direction=='next' else -1))%len(order)
+                else:position=0 if direction=='next' else len(order)-1
+                index=order[position]
+                await frame.show(index)
+                if not self.mode_matches(await frame.mode_info(),index):raise FrameError('Frame did not confirm selection')
+            self.last_transport='Bluetooth';self.last_storage_verified=True
+            self.browse={'position':position+1,'count':len(order),'index':index,'scope':scope}
+            self.last_action=f'Showing stored picture {position+1} of {len(order)}'
+            self.publish('art_selected')
+        return dict(self.browse)
 
     async def reconcile_registration(self,confirm_rejected=False):
         async with self.lock:
@@ -1039,6 +1072,12 @@ async def async_setup(hass,config):
         except FrameError as error:raise HomeAssistantError(str(error)) from None
     hass.services.async_register(DOMAIN,'set_colour_mode',set_colour_mode,schema=vol.Schema({
         vol.Optional('frame_id'):cv.slug,vol.Required('colour_mode'):vol.In(['standard','rich'])}))
+    async def step_image(call):
+        try:return await target(call).step_image(call.data['direction'],call.data['scope'])
+        except FrameError as error:raise HomeAssistantError(str(error)) from None
+    hass.services.async_register(DOMAIN,'step_image',step_image,schema=vol.Schema({
+        vol.Optional('frame_id'):cv.slug,vol.Required('direction'):vol.In(['previous','next']),
+        vol.Optional('scope',default='uploads'):vol.In(['uploads','all'])}),supports_response=SupportsResponse.OPTIONAL)
     async def select_image(call):
         try:await target(call).select_image(call.data['index'])
         except FrameError as error:raise HomeAssistantError(str(error)) from None

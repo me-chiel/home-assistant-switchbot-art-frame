@@ -172,3 +172,26 @@ set_colour_mode:
           options:
             - standard
             - rich
+step_image:
+  name: Previous or next stored picture
+  description: AI Art Frame 2 only. Show the previous or next picture already stored on the frame, over Bluetooth, without uploading anything. Wraps around at the ends and skips the notification picture.
+  fields:
+    frame_id:
+      required: false
+      selector:
+        text:
+    direction:
+      required: true
+      selector:
+        select:
+          options:
+            - previous
+            - next
+    scope:
+      required: false
+      default: uploads
+      selector:
+        select:
+          options:
+            - uploads
+            - all
