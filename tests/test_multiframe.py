@@ -1,5 +1,5 @@
 """Cross-frame routing, isolated persistence and legacy setup regression tests."""
-import ast,base64,json,tempfile,types,unittest,sys
+import asyncio,ast,base64,json,tempfile,types,unittest,sys
 from pathlib import Path
 from unittest.mock import AsyncMock,Mock
 from aiohttp import web
@@ -87,10 +87,27 @@ class Tests(unittest.IsolatedAsyncioTestCase):
    response=await view.post(Request(payload));self.assertEqual(response.status,400)
   a.upload.assert_not_awaited();b.upload.assert_not_awaited()
  async def test_http_upload_routes_only_selected_frame(self):
-  env=environment();a=types.SimpleNamespace(upload=AsyncMock(return_value={'sent':True}));b=types.SimpleNamespace(upload=AsyncMock(return_value={'sent':True}))
+  hass=types.SimpleNamespace(async_create_background_task=lambda coro,name:asyncio.get_running_loop().create_task(coro))
+  env=environment();a=types.SimpleNamespace(upload=AsyncMock(return_value={'sent':True}),hass=hass,frame_id='one');b=types.SimpleNamespace(upload=AsyncMock(return_value={'sent':True}),hass=hass,frame_id='two')
   view=env['UploadView'](env['FrameRegistry'](None,{'one':a,'two':b}))
   r=await view.post(Request({'frame_id':'two','image':base64.b64encode(picture()).decode(),'override_baby':True,'layout':{'orientation':'portrait','flipped':True}}))
   self.assertEqual(r.status,200);a.upload.assert_not_awaited();b.upload.assert_awaited_once_with(picture(),override_baby=True,replace_index=None,expected_layout={'orientation':'portrait','flipped':True})
+ async def test_closing_the_dashboard_does_not_abandon_a_send(self):
+  started=asyncio.Event();release=asyncio.Event();finished=[]
+  async def slow_upload(raw,**kwargs):
+   started.set();await release.wait();finished.append(True);return {'sent':True}
+  hass=types.SimpleNamespace(async_create_background_task=lambda coro,name:asyncio.get_running_loop().create_task(coro))
+  frame=types.SimpleNamespace(upload=slow_upload,hass=hass,frame_id='one')
+  view=environment()['UploadView'](environment()['FrameRegistry'](None,{'one':frame}))
+  request=asyncio.ensure_future(view.post(Request({'frame_id':'one','image':base64.b64encode(picture()).decode(),'layout':{'orientation':'portrait','flipped':False}})))
+  await asyncio.wait_for(started.wait(),1)
+  request.cancel()  # Home Assistant cancels the handler when the client goes away
+  with self.assertRaises(asyncio.CancelledError):await request
+  release.set()
+  for _ in range(20):
+   if finished:break
+   await asyncio.sleep(0)
+  self.assertEqual(finished,[True])
  async def test_admin_required_and_list_contains_no_private_keys(self):
   env=environment();m=types.SimpleNamespace(frame_id='one',name='One',entity_id='sensor.one',config={},local_key={'secret':'not public'})
   view=env['FramesView'](env['FrameRegistry'](None,{'one':m}))

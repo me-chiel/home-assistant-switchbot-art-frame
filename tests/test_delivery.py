@@ -75,7 +75,8 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         async def fail(error):raise AssertionError('Unexpected foreground error') from error
         self.m.report_failure=fail
         view_node=next(n for n in controller_tree.body if isinstance(n,ast.ClassDef) and n.name=='UploadView')
-        view_namespace={'HomeAssistantView':object,'DOMAIN':'switchbot_frame_control','FrameError':FrameError,
+        self.m.hass.async_create_background_task=lambda coro,name:asyncio.get_running_loop().create_task(coro)
+        view_namespace={'HomeAssistantView':object,'DOMAIN':'switchbot_frame_control','FrameError':FrameError,'asyncio':asyncio,
             'MAX_FILE':8*1024*1024,'base64':base64,'binascii':binascii,
             'web':types.SimpleNamespace(json_response=lambda data,**_:data)}
         exec(compile(ast.Module(body=[view_node],type_ignores=[]),'staged_upload_view','exec'),view_namespace)

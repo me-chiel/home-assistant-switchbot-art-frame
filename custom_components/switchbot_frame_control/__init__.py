@@ -952,6 +952,13 @@ class Manager:
                     self.data['normal_indices']=sorted(set(await frame.indices())-set(self.data['baby_indices']))
                 await self.save();self.last_transport='Bluetooth';self.last_storage_verified=True;self.last_action='Uploaded artwork selected';self.step=None;self.publish('art_selected')
                 return {'sent':True,'local_storage_verified':True,'display_verified':False,'transport':'Bluetooth','cloud_upload':False}
+            except asyncio.CancelledError:
+                # Integration reload or shutdown mid-send. CancelledError is not an
+                # Exception, so without this the card stays frozen on the last step.
+                self.step=None;self.transfer=None
+                self.last_action='Sending stopped before it finished; send the picture again'
+                self.publish('ready')
+                raise
             except Exception as error:
                 if override_applied and self.data.get('art_override'):
                     self.data['art_override']=False;await self.save()
@@ -1050,7 +1057,14 @@ class UploadView(HomeAssistantView):
             layout=value.get('layout')
             if not isinstance(layout,dict) or set(layout)!={'orientation','flipped'} or layout.get('orientation') not in ('portrait','landscape') or type(layout.get('flipped')) is not bool:
                 raise FrameError('Reload this dashboard to use the saved frame layout before sending; nothing was removed')
-            return web.json_response(await manager.upload(raw,override_baby=value.get('override_baby') is True,replace_index=value.get('replace_index'),expected_layout=layout))
+            # A send takes minutes. Run it as its own task so closing the dashboard,
+            # locking the phone or a dropped connection (Home Assistant cancels the
+            # request handler) does not abandon the frame half-way through a step.
+            task=manager.hass.async_create_background_task(
+                manager.upload(raw,override_baby=value.get('override_baby') is True,replace_index=value.get('replace_index'),expected_layout=layout),
+                f'{DOMAIN} upload {manager.frame_id}')
+            task.add_done_callback(lambda t:t.cancelled() or t.exception())  # failures are already reported
+            return web.json_response(await asyncio.shield(task))
         except (FrameError,binascii.Error,ValueError) as error:
             if manager:await manager.report_failure(error)
             return web.json_response({'error':str(error) if isinstance(error,FrameError) else 'Invalid image upload',**({'replacement':error.replacement} if getattr(error,'replacement',None) else {})},status=409 if getattr(error,'replacement',None) else 400)

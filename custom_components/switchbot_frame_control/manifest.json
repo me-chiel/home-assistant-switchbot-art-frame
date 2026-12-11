@@ -8,7 +8,9 @@
     "frontend",
     "bluetooth"
   ],
-  "requirements": [],
+  "requirements": [
+    "numpy"
+  ],
   "iot_class": "cloud_polling",
   "codeowners": [],
   "config_flow": true,

@@ -5,39 +5,95 @@ The 13.3-inch layout is verified. The 7.1-inch Frame 2 has the same
 the 13.3-inch, or "linear" plain scanlines) until it is verified.
 """
 import io
-import colorsys
+import numpy as np
 from PIL import Image, ImageOps
 
 PALETTE=((0,0,0),(255,255,255),(255,255,0),(159,0,0),(0,0,255),(0,143,0))
-def vendor_adjust(image):
-    """Recovered app defaults: HSV saturation 1.05, black offset .08, contrast 5."""
-    data=bytearray()
-    for r,g,b in image.getdata():
-        h,s,v=colorsys.rgb_to_hsv(r/255,g/255,b/255)
-        rgb=colorsys.hsv_to_rgb(h,min(1,s*1.05),v)
-        data.extend(int(min(255,max(0,c*255-20.4)*1.1025)) for c in rgb)
-    return Image.frombytes('RGB',image.size,bytes(data))
-def stucki(image, indexed=False):
-    """Recovered native six-ink Stucki kernel; vendor divisor is 64, not 42."""
-    w,h=image.size;src=image.tobytes();out=bytearray(w*h)
-    rows=[[0]*(3*w) for _ in range(3)]
-    offsets=((1,0,8),(2,0,4),(-2,1,2),(-1,1,4),(0,1,8),(1,1,4),(2,1,2),(-2,2,1),(-1,2,2),(0,2,4),(1,2,2),(2,2,1))
-    for y in range(h):
-        for x in range(w):
-            i=x*3;p=(y*w+x)*3
-            r=max(0,min(255,src[p]+rows[0][i]));g=max(0,min(255,src[p+1]+rows[0][i+1]));b=max(0,min(255,src[p+2]+rows[0][i+2]))
-            best=0;distance=10**9
+_LUT=None
+
+def _nearest_lut():
+    """Nearest-ink index for every 24-bit colour (first match wins on ties)."""
+    global _LUT
+    if _LUT is None:
+        pal=np.array(PALETTE,dtype=np.int32)
+        lut=np.empty(1<<24,dtype=np.uint8)
+        v=np.arange(256,dtype=np.int32)
+        g=np.repeat(v,256);b=np.tile(v,256)
+        for r in range(256):
+            best=np.zeros(65536,dtype=np.uint8);dist=np.full(65536,10**9,dtype=np.int64)
             for k,(pr,pg,pb) in enumerate(PALETTE):
                 d=(r-pr)**2+(g-pg)**2+(b-pb)**2
-                if d<distance:best=k;distance=d
-            out[y*w+x]=best;pr,pg,pb=PALETTE[best];er=r-pr;eg=g-pg;eb=b-pb
-            for dx,dy,weight in offsets:
-                xx=x+dx
-                if 0<=xx<w and y+dy<h:
-                    j=xx*3;row=rows[dy];row[j]+=(er*weight)>>6;row[j+1]+=(eg*weight)>>6;row[j+2]+=(eb*weight)>>6
-        rows=rows[1:]+[[0]*(3*w)]
+                m=d<dist;best[m]=k;dist[m]=d[m]
+            lut[r<<16:(r+1)<<16]=best
+        _LUT=lut.tobytes()
+    return _LUT
+
+def vendor_adjust(image):
+    """numpy port of colorsys rgb->hsv->rgb with the same float operations."""
+    a=np.asarray(image.convert('RGB'),dtype=np.float64)/255
+    r,g,b=a[...,0],a[...,1],a[...,2]
+    maxc=np.maximum(np.maximum(r,g),b);minc=np.minimum(np.minimum(r,g),b)
+    v=maxc;rangec=maxc-minc;grey=minc==maxc
+    with np.errstate(divide='ignore',invalid='ignore'):
+        s=np.where(grey,0.0,rangec/maxc)
+        rc=(maxc-r)/rangec;gc=(maxc-g)/rangec;bc=(maxc-b)/rangec
+    h=np.where(r==maxc,bc-gc,np.where(g==maxc,2.0+rc-bc,4.0+gc-rc))
+    h=np.where(grey,0.0,np.mod(h/6.0,1.0))
+    s=np.minimum(1,s*1.05)
+    i=(h*6.0).astype(np.int64);f=(h*6.0)-i
+    p=v*(1.0-s);q=v*(1.0-s*f);t=v*(1.0-s*(1.0-f));i=i%6
+    choices=[(v,t,p),(q,v,p),(p,v,t),(p,q,v),(t,p,v),(v,p,q)]
+    out=np.empty_like(a)
+    for c in range(3):
+        ch=np.select([i==n for n in range(6)],[choices[n][c] for n in range(6)])
+        ch=np.where(s==0,v,ch)
+        out[...,c]=np.minimum(255,np.maximum(0,ch*255-20.4)*1.1025)
+    return Image.fromarray(np.trunc(out).astype(np.uint8),'RGB')
+
+def stucki(image, indexed=False):
+    """Same vendor Stucki kernel (divisor 64). Only the two same-row taps are
+    sequential; the ten taps into the next two rows are added per row in numpy."""
+    w,h=image.size;lut=_nearest_lut();pal=PALETTE
+    src=np.asarray(image.convert('RGB'),dtype=np.int64).reshape(h,w,3)
+    out=bytearray(w*h)
+    nxt1=np.zeros((w,3),dtype=np.int64);nxt2=np.zeros((w,3),dtype=np.int64)
+    E=np.empty((w,3),dtype=np.int64)
+    taps1=((-2,2),(-1,4),(0,8),(1,4),(2,2));taps2=((-2,1),(-1,2),(0,4),(1,2),(2,1))
+    for y in range(h):
+        base=src[y]+nxt1
+        br=base[:,0].tolist();bg=base[:,1].tolist();bb=base[:,2].tolist()
+        er_l=[0]*w;eg_l=[0]*w;eb_l=[0]*w
+        p1r=p1g=p1b=p2r=p2g=p2b=0;off=y*w
+        for x in range(w):
+            r=br[x]+p1r;g=bg[x]+p1g;b=bb[x]+p1b
+            if r<0:r=0
+            elif r>255:r=255
+            if g<0:g=0
+            elif g>255:g=255
+            if b<0:b=0
+            elif b>255:b=255
+            k=lut[(r<<16)|(g<<8)|b];out[off+x]=k
+            pr,pg,pb=pal[k];er=r-pr;eg=g-pg;eb=b-pb
+            er_l[x]=er;eg_l[x]=eg;eb_l[x]=eb
+            p1r=p2r+(er>>3);p2r=er>>4
+            p1g=p2g+(eg>>3);p2g=eg>>4
+            p1b=p2b+(eb>>3);p2b=eb>>4
+        E[:,0]=er_l;E[:,1]=eg_l;E[:,2]=eb_l
+        nxt1=nxt2;nxt2=np.zeros((w,3),dtype=np.int64)
+        for row,taps in ((nxt1,taps1),(nxt2,taps2)):
+            for dx,wt in taps:
+                c=(E*wt)>>6
+                if dx>0:row[dx:]+=c[:-dx]
+                elif dx<0:row[:dx]+=c[-dx:]
+                else:row+=c
     result=Image.frombytes('P',image.size,bytes(out));result.putpalette([v for c in PALETTE for v in c]+[0]*750)
     return result if indexed else result.convert('RGB')
+
+def pack(pixels):
+    """Two ink codes per byte (mapping 0,1,2,3,5,6), vectorised."""
+    mapping=np.array([0,1,2,3,5,6]+[0]*250,dtype=np.uint8)
+    p=mapping[np.frombuffer(pixels,dtype=np.uint8)]
+    return ((p[0::2]<<4)|p[1::2]).tobytes()
 
 FRAME2_SIZES=('13.3','7.1')
 PANEL_LAYOUTS=('split','linear')
@@ -59,8 +115,7 @@ def panel_bytes(content,layout='split',colour='standard'):
         colours=[(0,0,0),(255,255,255),(255,255,0),(255,0,0),(0,0,255),(0,255,0)]
         palette.putpalette([v for colour in colours for v in colour]+[0]*750)
         pixels=image.quantize(palette=palette,dither=Image.Dither.FLOYDSTEINBERG).tobytes()
-    mapping=[0,1,2,3,5,6]+[0]*250
-    packed=bytes((mapping[pixels[i]]<<4)|mapping[pixels[i+1]] for i in range(0,len(pixels),2))
+    packed=pack(pixels)
     if layout=='linear':return packed
     if layout!='split':raise ValueError('Unknown panel layout')
     # Each half of the panel is stored as its own sequence of scanlines.
@@ -125,7 +180,7 @@ def cloud_assets(content,model,size=None,layout='split',colour='standard'):
         if size=='7.3':image=image.rotate(270,expand=True)
         palette=Image.new('P',(1,1));colours=[(0,0,0),(255,255,255),(255,255,0),(255,0,0),(0,0,255),(0,255,0)]
         palette.putpalette([v for colour in colours for v in colour]+[0]*750)
-        pixels=(stucki(vendor_adjust(image), indexed=True).tobytes() if size=='31.5' else image.quantize(palette=palette,dither=Image.Dither.FLOYDSTEINBERG).tobytes());mapping=[0,1,2,3,5,6]+[0]*250
-        native=bytes((mapping[pixels[i]]<<4)|mapping[pixels[i+1]] for i in range(0,len(pixels),2))
+        pixels=(stucki(vendor_adjust(image), indexed=True).tobytes() if size=='31.5' else image.quantize(palette=palette,dither=Image.Dither.FLOYDSTEINBERG).tobytes())
+        native=pack(pixels)
         if size=='31.5':native=original_large_scanlines(native)
     return (main,thumbnail,native)

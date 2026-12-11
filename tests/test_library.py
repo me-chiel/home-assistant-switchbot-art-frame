@@ -34,7 +34,7 @@ Gallery=namespace['Gallery']
 
 # Exercise the real normal-send controller entry as well as Library itself.
 controller_tree=ast.parse((COMPONENTS/'switchbot_frame_control/__init__.py').read_text())
-controller_namespace={'Library':Library,'FrameError':FrameError,'hashlib':hashlib,
+controller_namespace={'Library':Library,'FrameError':FrameError,'hashlib':hashlib,'asyncio':asyncio,
                       'io':io,'Image':Image,'ImageOps':ImageOps,'MAX_FILE':8*1024*1024,
                       'UnidentifiedImageError':UnidentifiedImageError}
 upload_node=next(n for n in controller_tree.body if isinstance(n,ast.ClassDef) and n.name=='Manager')
