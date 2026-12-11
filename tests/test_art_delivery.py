@@ -89,7 +89,7 @@ class DeliveryStepTests(unittest.IsolatedAsyncioTestCase):
   def record(key,status=None,**extra):seen.append(key);original(key,status,**extra)
   m.set_step=record
   result=await m.upload(picture())
-  self.assertTrue(result['sent']);self.assertEqual(seen[:4],['connect','prepare','send','select']);self.assertIsNone(m.step)
+  self.assertTrue(result['sent']);self.assertEqual(seen[:4],['prepare','connect','send','select']);self.assertIsNone(m.step)
  async def test_failure_clears_the_step(self):
   m=manager();m.local_key={'key':'private'};m.art_index=AsyncMock(return_value=7)
   f=Frame([],'01000700');f.upload_native=AsyncMock(side_effect=FrameError('Transfer interrupted'));m.local_connection=AsyncMock(return_value=f)
@@ -97,6 +97,6 @@ class DeliveryStepTests(unittest.IsolatedAsyncioTestCase):
    with self.assertRaises(FrameError):await m.upload(picture())
   self.assertIsNone(m.step);self.assertEqual(m.status,'error')
  async def test_rich_colour_mode_names_the_preparation_step(self):
-  m=manager();m.data['colour_mode']='rich';m.step={'key':'connect'}
+  m=manager();m.data['colour_mode']='rich';m.step=None
   m.set_step('prepare','transferring')
-  self.assertEqual(m.step['label'],'Preparing rich colours');self.assertEqual((m.step['number'],m.step['of']),(2,5))
+  self.assertEqual(m.step['label'],'Preparing rich colours');self.assertEqual((m.step['number'],m.step['of']),(1,5))

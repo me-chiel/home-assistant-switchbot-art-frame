@@ -260,7 +260,9 @@ class Manager:
         mode=self.data.get('colour_mode','standard')
         return mode if mode in ('standard','rich') else 'standard'
 
-    STEPS={'connect':(1,'Connecting to the frame'),'prepare':(2,'Preparing picture'),
+    # Colours are prepared before Bluetooth connects, so the frame is not kept
+    # awake (and its link not held open) while Home Assistant converts the picture.
+    STEPS={'prepare':(1,'Preparing picture'),'connect':(2,'Connecting to the frame'),
            'check':(3,'Checking the frame is ready'),'send':(4,'Sending over Bluetooth'),
            'select':(5,'Storing and selecting the picture')}
     def set_step(self,key,status=None,**extra):
@@ -816,16 +818,18 @@ class Manager:
             await asyncio.sleep(2)
         raise FrameError('The frame is still downloading another picture. No Bluetooth image write was started; retry this saved picture later')
 
-    async def ensure_local_art(self,index,content=None):
+    async def ensure_local_art(self,index,content=None,data=None):
         # A catalogue bit proves allocation, not intact panel pixels. An explicit
         # send with source bytes must rewrite that same slot, including retries.
         if content is None:
             async with await self.local_connection() as frame:
                 if index in await frame.indices():return
         if content is not None:
-            if getattr(self,'step',None):self.set_step('prepare','transferring')
+            if data is None:
+                if getattr(self,'step',None):self.set_step('prepare','transferring')
+                else:self.publish('transferring')
+                data=await self.prepare_panel(content)
             else:self.publish('transferring')
-            data=await self.hass.async_add_executor_job(panel_bytes,content,self.config.get('panel_layout','split'),self.colour_mode())
             done=0;packet_size=0;stage='connect'
             def progress(sent,total,size):
                 nonlocal done,packet_size
@@ -868,6 +872,9 @@ class Manager:
                     self.publish('retrying_local_transfer');await asyncio.sleep(2)
             return
         raise FrameError('The picture is not stored locally and no local source was provided; no cloud download was attempted')
+
+    async def prepare_panel(self,content):
+        return await self.hass.async_add_executor_job(panel_bytes,content,self.config.get('panel_layout','split'),self.colour_mode())
 
     async def art_index(self,content):
         if not self.local_key:raise FrameError('Local Bluetooth connection is required; no cloud upload was attempted')
@@ -935,10 +942,12 @@ class Manager:
                     try:
                         async with await self.local_connection() as frame:await frame.indices()
                     except (FrameError,RuntimeError,asyncio.TimeoutError):return await self.deliver_cloud_art(content)
+                self.set_step('prepare','uploading')
+                data=await self.prepare_panel(content)
                 self.set_step('connect','uploading')
                 index=await self.art_index(content)
                 if self.local_key:
-                    await self.ensure_local_art(index,content)
+                    await self.ensure_local_art(index,content,data)
                     self.set_step('select','transferring')
                     if self.desired():
                         self.schedule()
