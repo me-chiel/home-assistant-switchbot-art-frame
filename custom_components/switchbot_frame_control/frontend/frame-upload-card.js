@@ -204,7 +204,7 @@ class FrameUploadCard extends HTMLElement {
     img.hidden=true;caption.textContent=`Now showing slot ${slot} (${how})…`;
     this._hass.fetchWithAuth(`/api/switchbot_frame_control/showing/${encodeURIComponent(frame.id)}/${slot}`).then(async response=>{
       if(this.showingKey!==key)return;
-      if(!response.ok){caption.textContent=`Now showing slot ${slot} (${how}). No preview: this picture was not sent from Home Assistant.`;return;}
+      if(!response.ok){caption.textContent=`Now showing slot ${slot} (${how}). No preview: this picture was sent before previews were kept, or not from Home Assistant. Send it again from here to see it.`;return;}
       const url=URL.createObjectURL(await response.blob());
       if(this.showingUrl)URL.revokeObjectURL(this.showingUrl);
       this.showingUrl=url;img.src=url;img.alt=`Picture now showing on ${frame.name}`;img.hidden=false;
