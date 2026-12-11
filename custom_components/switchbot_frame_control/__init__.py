@@ -1220,8 +1220,12 @@ async def async_setup(hass,config):
     if hasattr(hass.http,'async_register_static_paths'):
         from homeassistant.components.http import StaticPathConfig
         from homeassistant.components.frontend import add_extra_js_url
-        await hass.http.async_register_static_paths([StaticPathConfig('/switchbot_frame_control/frame-upload-card.js',str(Path(__file__).parent/'frontend/frame-upload-card.js'),True)])
-        add_extra_js_url(hass,'/switchbot_frame_control/frame-upload-card.js?v=0.7.2-beta.1')
+        card=Path(__file__).parent/'frontend/frame-upload-card.js'
+        await hass.http.async_register_static_paths([StaticPathConfig('/switchbot_frame_control/frame-upload-card.js',str(card),True)])
+        # The file is served with long cache headers, so version the URL by its
+        # content: browsers fetch the new card whenever the file changes.
+        version=hashlib.sha256(await hass.async_add_executor_job(card.read_bytes)).hexdigest()[:12]
+        add_extra_js_url(hass,'/switchbot_frame_control/frame-upload-card.js?v='+version)
     return True
 
 
