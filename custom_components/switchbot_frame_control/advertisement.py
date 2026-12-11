@@ -32,7 +32,8 @@ def parse_frame_advertisement(mfr_data, model='frame2'):
         'display_size': flags >> 4,
     }
     if model == 'frame2':
-        # Unverified: one observation on a 7.1-inch Frame 2 matched the selected
-        # local storage slot minus one; a later one did not. Informational only.
-        result['displayed_slot'] = image_index + 1
+        # The advertised index is the selected local storage slot itself, in the
+        # same little-endian form the frame reports for its selection. Verified
+        # on two 7.1-inch Frame 2s against the slots Home Assistant selected.
+        result['displayed_slot'] = image_index
     return result

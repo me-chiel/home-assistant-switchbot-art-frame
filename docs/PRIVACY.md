@@ -18,7 +18,7 @@ Optional image generation sends the text prompt to Cloudflare using the user's o
 
 ## Images and backups
 
-Original uploads are streamed to Home Assistant for resizing. Normal image preparation uses memory; replaced cloud-image backups are intentionally retained under `frame_art_archive` in the HA configuration folder. They are outside the public `www` directory and downloadable only through an authenticated administrator endpoint.
+Original uploads are streamed to Home Assistant for resizing. Normal image preparation uses memory; replaced cloud-image backups are intentionally retained under `frame_art_archive` in the HA configuration folder. They are outside the public `www` directory and downloadable only through an authenticated administrator endpoint. For the card's **Now showing** picture, each successful Frame 2 Bluetooth delivery also stores an exact six-colour rendering of the display buffer under `frame_art_archive/<frame_id>/shown/` (owner-only file permissions, newest 100 per frame). These renderings are served only to signed-in Home Assistant users and are never sent anywhere else.
 
 Endpoints for upload, preparation, generation and backup require an authenticated Home Assistant administrator. No public image-hosting URL is required for this release. The package contains no user account, captured session, real device identifier or home address. The sole personal-image exception is the opt-in baby-asleep example supplied with the publisher's permission; its JPEG metadata has been removed.
 

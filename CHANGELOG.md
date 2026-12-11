@@ -1,3 +1,8 @@
+# 0.7.2-beta.1-7in.10 (fork) — 11 December 2026
+
+- **Now showing** in the card: the exact e-ink rendering (six ink colours, dithering included, upright as composed) of the picture on screen. Every successful Bluetooth delivery stores the rendering of the buffer that was sent, privately under `frame_art_archive/<frame_id>/shown/` (newest 100 per frame). The slot on screen comes from the frame's own Bluetooth advertisement, so changes made on the frame itself are followed; without a recent advertisement the last slot Home Assistant selected is used. Pictures not sent from Home Assistant have no preview.
+- Fix: the advertised image index is the storage slot itself, not slot minus one (verified on two 7.1-inch frames).
+
 # 0.7.2-beta.1-7in.9 (fork) — 11 December 2026
 
 - **Battery level** without connecting: the integration listens passively to the frame's Bluetooth advertisements (manufacturer ID 2409, same layout as pySwitchbot's Art Frame parsers) and publishes `sensor.<frame_id>_battery` (%) and `binary_sensor.<frame_id>_charging`. The status sensor gains `battery`, `battery_charging` and `displayed_slot`; the card shows the battery next to the connection mode. Verified on a 7.1-inch Frame 2: the advertised battery matches the service data. `displayed_slot` is informational and not yet verified.

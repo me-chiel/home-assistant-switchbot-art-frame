@@ -186,6 +186,7 @@ class Manager:
              'battery':(getattr(self,'advert',None) or {}).get('battery'),
              'battery_charging':(getattr(self,'advert',None) or {}).get('battery_charging'),
              'displayed_slot':(getattr(self,'advert',None) or {}).get('displayed_slot'),
+             'showing_slot':self.showing_slot()[0],'showing_source':self.showing_slot()[1],
              'baby_picture_stored':bool(self.data['baby_indices']),
              'baby_notification_active':self.desired(),
              'manual_baby_active':bool(self.data.get('manual_baby')),
@@ -466,11 +467,41 @@ class Manager:
                     await frame.show(index)
                     if not self.mode_matches(await frame.mode_info(),index):raise FrameError('Frame did not confirm selection')
                     self.last_transport='Bluetooth';self.last_storage_verified=True
+                    if isinstance(getattr(self,'data',None),dict):self.data['shown_index']=index
                 else:
                     if self.config.get('model')=='frame1':await self.client.refresh_image(index)
                     else:await self.client.show(index,self.config.get('model','frame2'))
                     self.last_transport='SwitchBot cloud / Wi-Fi';self.last_storage_verified=False
             self.last_action='Stored picture selection requested';self.publish('art_selected' if frame else 'cloud_request_accepted')
+
+    def preview_path(self,slot):
+        if not isinstance(slot,int) or not 0<=slot<=65535:raise FrameError('Invalid picture slot')
+        return Path(self.hass.config.path('frame_art_archive',self.frame_id,'shown',f'{slot}.png'))
+
+    async def store_preview(self,slot,data):
+        """Keep an exact rendering of what this slot shows; never fails the delivery."""
+        try:
+            from .native_image import panel_preview
+            from .gallery import Gallery
+            layout=self.config.get('panel_layout','split');orientation=dict(self.data.get('layout') or {})
+            path=self.preview_path(slot)
+            def write():
+                output=io.BytesIO();panel_preview(data,layout,orientation).save(output,'PNG')
+                Gallery.write_private(path,output.getvalue())
+                # Keep the newest 100 renderings per frame.
+                for old in sorted(path.parent.glob('*.png'),key=lambda f:f.stat().st_mtime)[:-100]:old.unlink(missing_ok=True)
+            await self.hass.async_add_executor_job(write)
+            self.data['shown_index']=slot
+        except Exception as error:
+            __import__('logging').getLogger('custom_components.switchbot_frame_control').warning(
+                'Could not store the picture preview for %s slot %s: %s',self.frame_id,slot,error)
+
+    def showing_slot(self):
+        """Slot on screen: the frame's own advertisement first, else the last slot Home Assistant selected."""
+        advert=getattr(self,'advert',None) or {}
+        if advert.get('displayed_slot') is not None and time.time()-advert.get('seen',0)<6*3600:return advert['displayed_slot'],'frame'
+        known=self.data.get('shown_index')
+        return (known,'home_assistant') if known is not None else (None,None)
 
     def advert_entities(self):
         base=self.frame_id
@@ -534,6 +565,7 @@ class Manager:
                 if not self.mode_matches(await frame.mode_info(),index):raise FrameError('Frame did not confirm selection')
             self.last_transport='Bluetooth';self.last_storage_verified=True
             self.browse={'position':position+1,'count':len(order),'index':index,'scope':scope}
+            self.data['shown_index']=index
             self.last_action=f'Showing stored picture {position+1} of {len(order)}'
             self.publish('art_selected')
         return dict(self.browse)
@@ -820,6 +852,7 @@ class Manager:
                             raise FrameError('Bluetooth transfer finished but the picture was not confirmed in frame storage')
                     self.data['last_transfer']={'index':index,'attempts':attempt+1,'failures':failures,'bytes':len(data)}
                     self.transfer=None
+                    await self.store_preview(index,data)
                     await self.save();break
                 except FrameError:
                     self.transfer=None;raise
@@ -924,6 +957,19 @@ class Manager:
                     self.data['art_override']=False;await self.save()
                 await self.report_failure(error)
                 raise
+
+class ShowingView(HomeAssistantView):
+    """Exact rendering of a stored slot, for the card's 'Now showing' picture."""
+    url='/api/'+DOMAIN+'/showing/{frame_id}/{slot}';name='api:'+DOMAIN+':showing';requires_auth=True
+    def __init__(self,registry):self.registry=registry
+    async def get(self,request,frame_id,slot):
+        try:
+            manager=self.registry.select(frame_id)
+            path=manager.preview_path(int(slot))
+        except (FrameError,ValueError):return web.json_response({'error':'Unknown frame or slot'},status=404)
+        raw=await request.app['hass'].async_add_executor_job(lambda:path.read_bytes() if path.is_file() else None)
+        if raw is None:return web.json_response({'error':'No preview for this slot'},status=404)
+        return web.Response(body=raw,content_type='image/png',headers={'Cache-Control':'private, max-age=86400'})
 
 class FramesView(HomeAssistantView):
     url='/api/'+DOMAIN+'/frames';name='api:'+DOMAIN+':frames';requires_auth=True
@@ -1053,6 +1099,7 @@ async def async_setup(hass,config):
     registry=FrameRegistry(hass,managers,config.get(DOMAIN,{}).get('default_frame'));hass.data[DOMAIN]=registry
     hass.http.register_view(FramesView(registry));hass.http.register_view(UploadView(registry))
     hass.http.register_view(ArchiveView(registry))
+    hass.http.register_view(ShowingView(registry))
     hass.http.register_view(PrepareView(registry))
     from .generation import GenerateView
     hass.http.register_view(GenerateView(registry))

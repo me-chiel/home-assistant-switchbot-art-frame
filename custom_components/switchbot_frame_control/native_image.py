@@ -67,6 +67,33 @@ def panel_bytes(content,layout='split',colour='standard'):
     return b''.join(packed[row*600+offset:row*600+offset+300]
                     for offset in (0,300) for row in range(1600))
 
+def panel_preview(data,layout='split',orientation=None):
+    """Render a Frame 2 display buffer exactly as the panel shows it.
+
+    Exact inverse of panel_bytes: undo the half-panel split, unpack the two
+    ink codes per byte, map them to the measured ink colours and undo the
+    panel rotation. With orientation ({'orientation','flipped'}) the result
+    is also turned upright as composed for the wall. Returns a 6-colour
+    palette image (1600x1200 landscape, 1200x1600 portrait).
+    """
+    if len(data)!=960000:raise ValueError('Invalid Frame 2 display buffer')
+    if layout=='split':
+        packed=b''.join(data[half*480000+row*300:half*480000+row*300+300]
+                        for row in range(1600) for half in (0,1))
+    elif layout=='linear':packed=bytes(data)
+    else:raise ValueError('Unknown panel layout')
+    codes={0:0,1:1,2:2,3:3,5:4,6:5}
+    high=bytes(codes.get(b>>4,1) for b in range(256));low=bytes(codes.get(b&15,1) for b in range(256))
+    pixels=bytearray(1920000)
+    pixels[0::2]=packed.translate(high);pixels[1::2]=packed.translate(low)
+    image=Image.frombytes('P',(1200,1600),bytes(pixels))
+    image.putpalette([v for colour in PALETTE for v in colour])
+    image=image.transpose(Image.Transpose.ROTATE_90)
+    if orientation:
+        if orientation.get('orientation')=='portrait':image=image.transpose(Image.Transpose.ROTATE_270)
+        if orientation.get('flipped'):image=image.transpose(Image.Transpose.ROTATE_180)
+    return image
+
 def original_large_scanlines(packed):
     """31.5-inch app changeBinData31: pair rows, then eight controller strips."""
     if len(packed)!=1843200:raise ValueError('Invalid 31.5-inch display buffer')

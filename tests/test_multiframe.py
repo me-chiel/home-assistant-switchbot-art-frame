@@ -46,7 +46,7 @@ def environment():
    'SupportsResponse':types.SimpleNamespace(OPTIONAL=1),'vol':Vol,'cv':types.SimpleNamespace(slug=str,boolean=bool),'binascii':__import__('binascii'),'EVENT_HOMEASSISTANT_STARTED':'started',
    'cv':types.SimpleNamespace(slug=str,boolean=bool,string=str,ensure_list=list),'AppClient':lambda http,seed:types.SimpleNamespace(device=seed['device_id']),
    'async_track_state_change_event':lambda h,e,fn:h.listeners.append((e,fn)), '__package__':'frame_test'})
- tree=ast.parse(source.read_text());names={'frame_configs','FrameRegistry','FramesView','PrepareView','ArchiveView','UploadView','load_manager','async_setup','Manager'}
+ tree=ast.parse(source.read_text());names={'frame_configs','FrameRegistry','FramesView','PrepareView','ArchiveView','ShowingView','UploadView','load_manager','async_setup','Manager'}
  nodes=[n for n in tree.body if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and n.name in names]
  exec(compile(ast.Module(body=nodes,type_ignores=[]),str(source),'exec'),env)
  return env
