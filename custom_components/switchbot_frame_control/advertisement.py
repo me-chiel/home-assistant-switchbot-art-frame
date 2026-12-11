@@ -32,7 +32,7 @@ def parse_frame_advertisement(mfr_data, model='frame2'):
         'display_size': flags >> 4,
     }
     if model == 'frame2':
-        # Verified on a 7.1-inch Frame 2: the advertised index is the
-        # zero-based form of the local storage slot that is selected.
+        # Unverified: one observation on a 7.1-inch Frame 2 matched the selected
+        # local storage slot minus one; a later one did not. Informational only.
         result['displayed_slot'] = image_index + 1
     return result

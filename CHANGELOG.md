@@ -1,6 +1,6 @@
 # 0.7.2-beta.1-7in.9 (fork) — 11 December 2026
 
-- **Battery level** without connecting: the integration listens passively to the frame's Bluetooth advertisements (manufacturer ID 2409, same layout as pySwitchbot's Art Frame parsers) and publishes `sensor.<frame_id>_battery` (%) and `binary_sensor.<frame_id>_charging`. The status sensor gains `battery`, `battery_charging` and `displayed_slot`; the card shows the battery next to the connection mode. Verified on a 7.1-inch Frame 2: the advertised battery matches the service data, and the advertised image index is the selected slot minus one.
+- **Battery level** without connecting: the integration listens passively to the frame's Bluetooth advertisements (manufacturer ID 2409, same layout as pySwitchbot's Art Frame parsers) and publishes `sensor.<frame_id>_battery` (%) and `binary_sensor.<frame_id>_charging`. The status sensor gains `battery`, `battery_charging` and `displayed_slot`; the card shows the battery next to the connection mode. Verified on a 7.1-inch Frame 2: the advertised battery matches the service data. `displayed_slot` is informational and not yet verified.
 
 # 0.7.2-beta.1-7in.8 (fork) — 11 December 2026
 

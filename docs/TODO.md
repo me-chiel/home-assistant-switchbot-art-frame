@@ -5,3 +5,4 @@
 - [ ] **Richer Frame 2 colours.** Photos come out pale and yellow-green with plain Floyd-Steinberg dithering. A per-frame **Rich colours** switch in the card now uses the recovered vendor pipeline (`vendor_adjust` + `stucki`). Compare both on hardware before deciding on a default.
 - [ ] Keep the `linear` panel-layout option for now (maintainer decision); revisit after more Frame 2 sizes are tested.
 - [ ] Open a pull request upstream (PaulHibbertMasterOfTheUniverse/home-assistant-switchbot-art-frame) with the 7.1-inch profile and the transfer-timeout fix.
+- [ ] Verify what the advertised image index means (`displayed_slot`): one observation matched the selected slot minus one, a later one did not. Use it for Previous/Next only once verified.
