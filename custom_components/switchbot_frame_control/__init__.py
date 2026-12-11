@@ -159,7 +159,7 @@ class Manager:
         self.error=None;self.status='ready';self.last_action='';self.source=''
         self.local_key=None
         self.last_transport='';self.last_storage_verified=False
-        self.transfer=None;self.step=None;self.browse=None
+        self.transfer=None;self.step=None;self.browse=None;self.advert=None
 
     @staticmethod
     def native_transfer_timeout(data):
@@ -183,6 +183,9 @@ class Manager:
              'colour_mode':self.colour_mode(),
              'delivery_step':dict(self.step) if getattr(self,'step',None) else None,
              'browse':dict(self.browse) if getattr(self,'browse',None) else None,
+             'battery':(getattr(self,'advert',None) or {}).get('battery'),
+             'battery_charging':(getattr(self,'advert',None) or {}).get('battery_charging'),
+             'displayed_slot':(getattr(self,'advert',None) or {}).get('displayed_slot'),
              'baby_picture_stored':bool(self.data['baby_indices']),
              'baby_notification_active':self.desired(),
              'manual_baby_active':bool(self.data.get('manual_baby')),
@@ -468,6 +471,40 @@ class Manager:
                     else:await self.client.show(index,self.config.get('model','frame2'))
                     self.last_transport='SwitchBot cloud / Wi-Fi';self.last_storage_verified=False
             self.last_action='Stored picture selection requested';self.publish('art_selected' if frame else 'cloud_request_accepted')
+
+    def advert_entities(self):
+        base=self.frame_id
+        return 'sensor.'+base+'_battery','binary_sensor.'+base+'_charging'
+
+    def apply_advertisement(self,mfr_data,rssi=None):
+        """Update battery state from a passive advertisement; no connection is made."""
+        from .advertisement import parse_frame_advertisement
+        parsed=parse_frame_advertisement(mfr_data,self.config.get('model','frame2'))
+        if not parsed:return False
+        previous=getattr(self,'advert',None) or {}
+        self.advert={**parsed,'rssi':rssi,'seen':time.time()}
+        if all(previous.get(k)==parsed.get(k) for k in ('battery','battery_charging','displayed_slot')):return False
+        battery,charging=self.advert_entities()
+        self.hass.states.async_set(battery,parsed['battery'],{'friendly_name':self.name+' Battery','device_class':'battery',
+            'unit_of_measurement':'%','state_class':'measurement','frame_id':self.frame_id})
+        self.hass.states.async_set(charging,'on' if parsed['battery_charging'] else 'off',{'friendly_name':self.name+' Charging',
+            'device_class':'battery_charging','frame_id':self.frame_id})
+        self.publish(error=self.error)
+        return True
+
+    def watch_advertisements(self):
+        """Listen passively for this frame's Bluetooth advertisements. Returns an unsubscribe callable."""
+        from homeassistant.components import bluetooth
+        from .advertisement import SWITCHBOT_MANUFACTURER_ID
+        mac=':'.join(self.client.device[i:i+2] for i in range(0,12,2))
+        @callback
+        def seen(info,change=None):
+            data=info.manufacturer_data.get(SWITCHBOT_MANUFACTURER_ID)
+            if data:self.apply_advertisement(bytes(data),info.rssi)
+        last=bluetooth.async_last_service_info(self.hass,mac,connectable=False)
+        if last:seen(last)
+        return bluetooth.async_register_callback(self.hass,seen,
+            bluetooth.BluetoothCallbackMatcher(address=mac,connectable=False),bluetooth.BluetoothScanningMode.PASSIVE)
 
     async def step_image(self,direction,scope='uploads'):
         """Show the previous or next picture already stored on an AI Art Frame 2.
@@ -1149,6 +1186,10 @@ async def async_setup_entry(hass,entry):
     async def reload_options(hass,entry):
         if dict(entry.options)!=manager._loaded_options:await hass.config_entries.async_reload(entry.entry_id)
     entry.async_on_unload(entry.add_update_listener(reload_options))
+    try:entry.async_on_unload(manager.watch_advertisements())
+    except Exception as error:
+        __import__('logging').getLogger('custom_components.switchbot_frame_control').warning(
+            'Battery advertisements unavailable for %s: %s',manager.frame_id,error)
     manager.last_action='Ready. Existing frame picture left unchanged.';manager.publish('ready')
     # Restart reconciliation is handled by async_setup's started listener. An
     # entry added while HA is already running reconciles only an active switch.
@@ -1163,4 +1204,5 @@ async def async_unload_entry(hass,entry):
     if manager.tasks:await asyncio.gather(*list(manager.tasks),return_exceptions=True)
     hass.data[DOMAIN].managers.pop(manager.frame_id,None)
     hass.states.async_remove(manager.entity_id)
+    for entity in manager.advert_entities():hass.states.async_remove(entity)
     return True

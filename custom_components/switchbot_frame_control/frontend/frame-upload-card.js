@@ -309,7 +309,9 @@ class FrameUploadCard extends HTMLElement {
     }
     const mode=state?.attributes?.connection_mode||'local';
     const labels={local:'Bluetooth only',hybrid:'Prefer Bluetooth; Wi-Fi/cloud when needed',wifi:'Wi-Fi only — uses SwitchBot cloud'};
-    this.shadowRoot.querySelector('.connection-state').textContent=frame?`${frame.model==='frame1'?'Original AI Art Frame':'AI Art Frame 2'}${frame.panel_size?' · '+frame.panel_size+' inch':''} · ${labels[mode]||mode}`:'';
+    const battery=state?.attributes?.battery,charging=state?.attributes?.battery_charging;
+    const batteryText=Number.isInteger(battery)?` · Battery ${battery}%${charging?' (charging)':''}`:'';
+    this.shadowRoot.querySelector('.connection-state').textContent=frame?`${frame.model==='frame1'?'Original AI Art Frame':'AI Art Frame 2'}${frame.panel_size?' · '+frame.panel_size+' inch':''} · ${labels[mode]||mode}${batteryText}`:'';
     for(const value of ['local','hybrid','wifi'])this.shadowRoot.querySelector('.mode-'+value).setAttribute('aria-pressed',String(mode===value));
     this.shadowRoot.querySelector('.connection-note').textContent=frame?.model==='frame1'?'Original frame: stored pictures can be selected over Bluetooth. New pictures require Wi-Fi and SwitchBot cloud.':'Bluetooth-only mode delivers pictures locally. Wi-Fi mode sends the picture to SwitchBot cloud and needs internet access.';
     const trigger=frame?.waterfall_entity?this._hass.states[frame.waterfall_entity]:null;
