@@ -1,3 +1,7 @@
+# 0.7.2-beta.1-7in.13 (fork) — 13 December 2026
+
+- Fix: the **Now showing** picture was loaded but never visible, because the card's stylesheet hides every `img` by default (`img{display:none}`) and the Now showing picture did not opt back in. It now sets `display:block`, with a regression test on the stylesheet.
+
 # 0.7.2-beta.1-7in.12 (fork) — 13 December 2026
 
 - Fix: after a restart or when the mobile app reconnects, Home Assistant calls `setConfig` again and the card rebuilds its markup with an empty picture element, while it still believed the picture was loaded. The caption read "exact e-ink rendering" with no picture. A rebuild now resets the loaded picture so it is fetched again, and a loaded picture whose element was emptied is reloaded.

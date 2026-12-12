@@ -35,3 +35,10 @@ test('now showing reloads the picture when Home Assistant rebuilds the card',asy
  // setConfig -> render() replaces the markup: a fresh, hidden picture element without a source.
  c.resetShowing();const img=q('.showing-img');img.hidden=true;img.src='';c.updateStatus();await tick();await tick();assert.equal(calls,2);assert.equal(img.hidden,false);assert.equal(img.src,'blob:preview')});
 test('now showing repairs an emptied picture element even without a rebuild',async()=>{const {c,q}=showingSetup();let calls=0;c._hass.fetchWithAuth=async()=>{calls++;return {ok:true,blob:async()=>'blob'}};c.updateStatus();await tick();await tick();const img=q('.showing-img');img.hidden=true;img.src='';c.updateStatus();await tick();await tick();assert.equal(calls,2);assert.equal(img.hidden,false)});
+test('now showing picture overrides the card-wide hidden image rule',()=>{
+ // The card hides every img by default (img{display:none}); the Now showing picture must opt back in.
+ const css=source.slice(source.indexOf('<style>'),source.indexOf('</style>'));
+ assert.match(css,/(^|[}\s])img\{[^}]*display:none/);
+ assert.match(css,/\.showing-img\{[^}]*display:block/);
+ assert.match(css,/\.showing-img\[hidden\]\{display:none\}/);
+ assert.ok(css.indexOf('.showing-img{')>css.search(/(^|[}\s])img\{/),'the specific rule must come after the generic img rule')});
