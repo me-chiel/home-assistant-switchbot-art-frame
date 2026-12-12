@@ -40,3 +40,7 @@ class StepImageTests(unittest.IsolatedAsyncioTestCase):
   m.config['model']='frame1'
   with self.assertRaises(FrameError):await m.step_image('next')
   f.show.assert_not_awaited()
+ async def test_selection_is_saved_for_now_showing_after_restart(self):
+  m,f=setup([4089,4091,4093],4089);m.save=AsyncMock()
+  await m.step_image('next')
+  self.assertEqual(m.data['shown_index'],4091);m.save.assert_awaited()

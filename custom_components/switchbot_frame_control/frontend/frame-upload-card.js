@@ -192,24 +192,45 @@ class FrameUploadCard extends HTMLElement {
     if(this.browseFrame!==this.selectedFrame){const st=this.shadowRoot.querySelector('.browse-state');st.textContent='';st.dataset.error='false';}
     box.checked=(this.colourModes?.[this.selectedFrame]||'standard')==='rich';
   }
+  nowMs(){return Date.now();}
   renderShowing(frame,state){
     // The exact rendering of the slot the frame reports (or Home Assistant last selected).
     const box=this.shadowRoot.querySelector('.showing'),img=this.shadowRoot.querySelector('.showing-img'),caption=this.shadowRoot.querySelector('.showing-caption');
     const slot=state?.attributes?.showing_slot,source=state?.attributes?.showing_source;
-    if(!frame||frame.model!=='frame2'||!Number.isInteger(slot)){box.hidden=true;this.showingKey=null;return;}
+    // While Home Assistant restarts the status sensor briefly disappears: keep the last
+    // picture on screen instead of forgetting it, so it does not vanish after a restart.
+    if(!frame||frame.model!=='frame2'){box.hidden=true;this.showingKey=null;this.showingOk=false;return;}
+    if(!Number.isInteger(slot)){if(!this.showingOk)box.hidden=true;return;}
     box.hidden=false;
     const key=frame.id+'/'+slot,how=source==='frame'?'reported by the frame':'last selected by Home Assistant';
-    if(this.showingKey===key)return;
-    this.showingKey=key;
-    img.hidden=true;caption.textContent=`Now showing slot ${slot} (${how})…`;
+    if(this.showingKey===key){
+      if(this.showingOk){caption.textContent=`Now showing (${how}) · exact e-ink rendering`;return;}
+      // A failed load is retried: Home Assistant may still have been starting.
+      if(this.showingLoading||this.nowMs()-(this.showingTried||0)<(this.showingRetry||10000))return;
+    }else{this.showingKey=key;this.showingOk=false;this.showingFailures=0;img.hidden=true;caption.textContent=`Now showing slot ${slot} (${how})…`;}
+    this.showingTried=this.nowMs();this.showingLoading=true;
     this._hass.fetchWithAuth(`/api/switchbot_frame_control/showing/${encodeURIComponent(frame.id)}/${slot}`).then(async response=>{
       if(this.showingKey!==key)return;
-      if(!response.ok){caption.textContent=`Now showing slot ${slot} (${how}). No preview: this picture was sent before previews were kept, or not from Home Assistant. Send it again from here to see it.`;return;}
+      if(!response.ok){
+        this.showingFailures=(this.showingFailures||0)+1;
+        // Retry quickly a few times (integration still loading after a restart), then once a minute.
+        this.showingRetry=this.showingFailures<6?10000:60000;
+        caption.textContent=response.status===404&&this.showingFailures>=3
+          ?`Now showing slot ${slot} (${how}). No preview: this picture was sent before previews were kept, or not from Home Assistant. Send it again from here to see it.`
+          :`Now showing slot ${slot} (${how}). Loading the preview…`;
+        return;
+      }
       const url=URL.createObjectURL(await response.blob());
+      if(this.showingKey!==key){URL.revokeObjectURL(url);return;}
       if(this.showingUrl)URL.revokeObjectURL(this.showingUrl);
       this.showingUrl=url;img.src=url;img.alt=`Picture now showing on ${frame.name}`;img.hidden=false;
+      this.showingOk=true;this.showingFailures=0;
       caption.textContent=`Now showing (${how}) · exact e-ink rendering`;
-    }).catch(()=>{if(this.showingKey===key)caption.textContent=`Now showing slot ${slot}. The preview could not be loaded.`;});
+    }).catch(()=>{
+      if(this.showingKey!==key)return;
+      this.showingFailures=(this.showingFailures||0)+1;this.showingRetry=10000;
+      caption.textContent=`Now showing slot ${slot}. Waiting for Home Assistant to load the preview…`;
+    }).finally(()=>{if(this.showingKey===key)this.showingLoading=false;});
   }
   async stepArt(direction){
     const frame_id=this.selectedFrame,state=this.shadowRoot.querySelector('.browse-state');

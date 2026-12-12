@@ -1,3 +1,8 @@
+# 0.7.2-beta.1-7in.11 (fork) — 13 December 2026
+
+- Fix: after a Home Assistant restart the card's **Now showing** picture disappeared. The card asked for the picture while the integration was still loading, got a failure and never asked again. It now keeps the last picture while the status sensor is briefly missing, and retries a failed load (every 10 s, then once a minute) instead of giving up.
+- Previous/Next and `select_image` now save the selected slot, so the fallback survives a restart before the frame's next advertisement.
+
 # 0.7.2-beta.1-7in.10 (fork) — 11 December 2026
 
 - **Now showing** in the card: the exact e-ink rendering (six ink colours, dithering included, upright as composed) of the picture on screen. Every successful Bluetooth delivery stores the rendering of the buffer that was sent, privately under `frame_art_archive/<frame_id>/shown/` (newest 100 per frame). The slot on screen comes from the frame's own Bluetooth advertisement, so changes made on the frame itself are followed; without a recent advertisement the last slot Home Assistant selected is used. Pictures not sent from Home Assistant have no preview.

@@ -475,6 +475,8 @@ class Manager:
                     else:await self.client.show(index,self.config.get('model','frame2'))
                     self.last_transport='SwitchBot cloud / Wi-Fi';self.last_storage_verified=False
             self.last_action='Stored picture selection requested';self.publish('art_selected' if frame else 'cloud_request_accepted')
+            # Keep the selection across a Home Assistant restart ('Now showing' fallback).
+            if frame and isinstance(getattr(self,'data',None),dict) and callable(getattr(self,'save',None)):await self.save()
 
     def preview_path(self,slot):
         if not isinstance(slot,int) or not 0<=slot<=65535:raise FrameError('Invalid picture slot')
@@ -570,6 +572,8 @@ class Manager:
             self.data['shown_index']=index
             self.last_action=f'Showing stored picture {position+1} of {len(order)}'
             self.publish('art_selected')
+            # Keep the selection across a Home Assistant restart ('Now showing' fallback).
+            await self.save()
         return dict(self.browse)
 
     async def reconcile_registration(self,confirm_rejected=False):
