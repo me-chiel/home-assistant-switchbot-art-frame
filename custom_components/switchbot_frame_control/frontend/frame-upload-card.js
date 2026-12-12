@@ -5,6 +5,10 @@ class FrameUploadCard extends HTMLElement {
   getCardSize() { return 6; }
   render() {
     if(!this.shadowRoot)this.attachShadow({mode:'open'});
+    // Home Assistant calls setConfig again after a restart or app reconnect, and this
+    // rebuilds the card with a new, empty picture element: forget what was loaded so
+    // 'Now showing' fetches its picture again.
+    this.resetShowing();
     this.shadowRoot.innerHTML=`<ha-card header="Art frames"><style>
       .body{padding:0 20px 20px}input{display:block;margin:16px 0;width:100%}
       textarea{box-sizing:border-box;width:100%;min-height:110px;padding:12px;font:inherit;border-radius:8px;margin:8px 0;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color)}button{padding:12px 18px;border:0;border-radius:8px;background:var(--primary-color);color:var(--text-primary-color);font:inherit;cursor:pointer}
@@ -193,6 +197,10 @@ class FrameUploadCard extends HTMLElement {
     box.checked=(this.colourModes?.[this.selectedFrame]||'standard')==='rich';
   }
   nowMs(){return Date.now();}
+  resetShowing(){
+    if(this.showingUrl)URL.revokeObjectURL(this.showingUrl);
+    this.showingUrl=null;this.showingKey=null;this.showingOk=false;this.showingLoading=false;this.showingFailures=0;this.showingTried=0;
+  }
   renderShowing(frame,state){
     // The exact rendering of the slot the frame reports (or Home Assistant last selected).
     const box=this.shadowRoot.querySelector('.showing'),img=this.shadowRoot.querySelector('.showing-img'),caption=this.shadowRoot.querySelector('.showing-caption');
@@ -204,7 +212,9 @@ class FrameUploadCard extends HTMLElement {
     box.hidden=false;
     const key=frame.id+'/'+slot,how=source==='frame'?'reported by the frame':'last selected by Home Assistant';
     if(this.showingKey===key){
-      if(this.showingOk){caption.textContent=`Now showing (${how}) · exact e-ink rendering`;return;}
+      if(this.showingOk&&this.showingUrl&&img.src===this.showingUrl&&!img.hidden){caption.textContent=`Now showing (${how}) · exact e-ink rendering`;return;}
+      // Marked as loaded but the picture element is empty (card rebuilt): load it again.
+      if(this.showingOk){this.showingOk=false;this.showingTried=0;}
       // A failed load is retried: Home Assistant may still have been starting.
       if(this.showingLoading||this.nowMs()-(this.showingTried||0)<(this.showingRetry||10000))return;
     }else{this.showingKey=key;this.showingOk=false;this.showingFailures=0;img.hidden=true;caption.textContent=`Now showing slot ${slot} (${how})…`;}

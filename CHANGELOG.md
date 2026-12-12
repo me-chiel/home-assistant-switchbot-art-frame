@@ -1,3 +1,7 @@
+# 0.7.2-beta.1-7in.12 (fork) — 13 December 2026
+
+- Fix: after a restart or when the mobile app reconnects, Home Assistant calls `setConfig` again and the card rebuilds its markup with an empty picture element, while it still believed the picture was loaded. The caption read "exact e-ink rendering" with no picture. A rebuild now resets the loaded picture so it is fetched again, and a loaded picture whose element was emptied is reloaded.
+
 # 0.7.2-beta.1-7in.11 (fork) — 13 December 2026
 
 - Fix: after a Home Assistant restart the card's **Now showing** picture disappeared. The card asked for the picture while the integration was still loading, got a failure and never asked again. It now keeps the last picture while the status sensor is briefly missing, and retries a failed load (every 10 s, then once a minute) instead of giving up.
