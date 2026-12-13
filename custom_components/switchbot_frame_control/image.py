@@ -11,26 +11,33 @@ from homeassistant.helpers.device_registry import DeviceInfo
 
 DOMAIN = 'switchbot_frame_control'
 
+# role: (unique_id suffix, name, icon). Previous/Next predict what the arrows select.
+ROLES = {
+    'now': ('now_showing', 'Now showing', 'mdi:image-frame'),
+    'previous': ('previous_picture', 'Previous picture', 'mdi:skip-previous'),
+    'next': ('next_picture', 'Next picture', 'mdi:skip-next'),
+}
+
 
 async def async_setup_entry(hass, entry, async_add_entities):
     manager = entry.runtime_data
     if manager.config.get('model', 'frame2') != 'frame2':
         return
-    async_add_entities([NowShowingImage(hass, manager)])
+    async_add_entities([NowShowingImage(hass, manager, role) for role in ROLES])
 
 
 class NowShowingImage(ImageEntity):
     """Exact e-ink rendering of the slot the frame shows."""
 
     _attr_has_entity_name = True
-    _attr_name = 'Now showing'
-    _attr_icon = 'mdi:image-frame'
     _attr_content_type = 'image/png'
 
-    def __init__(self, hass, manager):
+    def __init__(self, hass, manager, role='now'):
         super().__init__(hass)
         self.manager = manager
-        self._attr_unique_id = f'{manager.frame_id}_now_showing'
+        self.role = role
+        suffix, self._attr_name, self._attr_icon = ROLES[role]
+        self._attr_unique_id = f'{manager.frame_id}_{suffix}'
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, manager.frame_id)},
             name=manager.name,
@@ -56,7 +63,8 @@ class NowShowingImage(ImageEntity):
 
     @property
     def extra_state_attributes(self):
-        slot, source = self.manager.showing_slot()
+        slot = self.manager.role_slot(self.role)
+        source = self.manager.showing_slot()[1] if self.role == 'now' else 'predicted'
         return {
             'slot': slot,
             'source': source,
@@ -65,7 +73,7 @@ class NowShowingImage(ImageEntity):
         }
 
     async def async_image(self):
-        slot, _source = self.manager.showing_slot()
+        slot = self.manager.role_slot(self.role)
         if slot is None or slot not in (getattr(self.manager, 'preview_slots', None) or ()):
             return None
         path = self.manager.preview_path(slot)

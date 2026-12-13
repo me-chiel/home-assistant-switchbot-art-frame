@@ -1,3 +1,7 @@
+# 0.7.2-beta.1-7in.16 (fork) — 13 December 2026
+
+- **Previous picture / Next picture image entities** per AI Art Frame 2. They show the exact rendering of the slot the Previous/Next arrow would select (pictures sent from Home Assistant, in slot order, wrapping, notification picture skipped), predicted without a Bluetooth connection (`source: predicted`). Pictures deleted in the SwitchBot app can make the prediction wrong until the next arrow press; the frame's own report stays authoritative for Now showing.
+
 # 0.7.2-beta.1-7in.15 (fork) — 13 December 2026
 
 - **Now showing image entity** per AI Art Frame 2 (`image.<frame>_now_showing`, on the frame's device). Home Assistant serves the exact e-ink rendering itself through its image proxy, so it works on any dashboard card (picture-entity, tile), in the mobile app and in notifications, for every frame at once. It updates when the frame reports another slot or a rendering is stored; slots without a rendering show no picture and `has_preview: false`.

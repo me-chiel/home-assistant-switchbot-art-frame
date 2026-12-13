@@ -33,3 +33,19 @@ class NowShowingImageTests(unittest.IsolatedAsyncioTestCase):
   m.advert={'displayed_slot':4090,'seen':time.time()};m.notify_showing();self.assertEqual(len(seen),2)
   self.assertIsNone(await image.async_image());self.assertEqual(image.extra_state_attributes['slot'],4090)
   remove();m.advert={'displayed_slot':4084,'seen':time.time()};m.notify_showing();self.assertEqual(len(seen),2)
+
+ async def test_previous_and_next_predict_what_the_arrows_select(self):
+  from custom_components.switchbot_frame_control.image import NowShowingImage
+  m=self.manager();m.data={'shown_index':4091,'baby_indices':[4093],'local_art_uploads':{'a':4090,'b':4091,'c':4092,'d':4093}}
+  self.assertEqual((m.neighbour_slot('previous'),m.neighbour_slot('next')),(4090,4092))
+  m.data['shown_index']=4092;self.assertEqual(m.neighbour_slot('next'),4090)  # wraps, skips the notification picture
+  m.data['shown_index']=4000;self.assertEqual((m.neighbour_slot('previous'),m.neighbour_slot('next')),(4092,4090))
+  m.data={'shown_index':1};self.assertIsNone(m.neighbour_slot('next'))
+  m.data={'shown_index':4090,'local_art_uploads':{'a':4090,'b':4091}};m.notify_showing()
+  nxt=NowShowingImage(self.hass,m,'next');prev=NowShowingImage(self.hass,m,'previous')
+  self.assertEqual((nxt.unique_id,prev.unique_id),('frame_example_next_picture','frame_example_previous_picture'))
+  self.assertEqual((nxt.extra_state_attributes['slot'],nxt.extra_state_attributes['source']),(4091,'predicted'))
+  path=m.preview_path(4091);path.parent.mkdir(parents=True);path.write_bytes(b'next')
+  seen=[];m.add_showing_listener(lambda:seen.append(1))
+  m.preview_slots={4091};m.notify_showing();self.assertEqual(len(seen),1)  # a neighbour's rendering arrived
+  self.assertEqual(await nxt.async_image(),b'next');self.assertEqual(await prev.async_image(),b'next')

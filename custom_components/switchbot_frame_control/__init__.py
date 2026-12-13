@@ -183,9 +183,26 @@ class Manager:
     def showing_changed(self):
         return self.__dict__.get('_showing_changed')
 
+    def neighbour_slot(self,direction):
+        """Slot the Previous/Next arrow would select, predicted without a connection.
+
+        Same order as step_image with scope 'uploads': pictures this integration
+        sent, sorted by slot, wrapping around, notification picture skipped.
+        """
+        data=getattr(self,'data',None) or {}
+        order=sorted(set((data.get('local_art_uploads') or {}).values())-set(data.get('baby_indices') or []))
+        if not order:return None
+        current=self.showing_slot()[0]
+        if current in order:return order[(order.index(current)+(1 if direction=='next' else -1))%len(order)]
+        return order[0] if direction=='next' else order[-1]
+
+    def role_slot(self,role):
+        return self.showing_slot()[0] if role=='now' else self.neighbour_slot(role)
+
     def notify_showing(self):
-        slot=self.showing_slot()[0]
-        signature=(slot,slot in (getattr(self,'preview_slots',None) or ()))
+        previews=getattr(self,'preview_slots',None) or ()
+        slots=tuple(self.role_slot(role) for role in ('now','previous','next'))
+        signature=slots+tuple(slot in previews for slot in slots)
         if self.__dict__.get('_showing_signature')==signature:return
         self._showing_signature=signature
         datetime_module=__import__('datetime')
