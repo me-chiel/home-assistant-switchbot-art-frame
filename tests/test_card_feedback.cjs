@@ -42,3 +42,4 @@ test('now showing picture overrides the card-wide hidden image rule',()=>{
  assert.match(css,/\.showing-img\{[^}]*display:block/);
  assert.match(css,/\.showing-img\[hidden\]\{display:none\}/);
  assert.ok(css.indexOf('.showing-img{')>css.search(/(^|[}\s])img\{/),'the specific rule must come after the generic img rule')});
+test('now showing uses the stored preview list: no fetch for a slot without a rendering, loads once one exists',async()=>{const {c,q,st}=showingSetup(4090);st.attributes.preview_slots=[4084];let calls=0;c._hass.fetchWithAuth=async()=>{calls++;return {ok:true,blob:async()=>'blob'}};c.updateStatus();await tick();assert.equal(calls,0);assert.equal(q('.showing-img').hidden,true);assert.match(q('.showing-caption').textContent,/slot 4090 .*No preview/);st.attributes.preview_slots=[4084,4090];c.updateStatus();await tick();await tick();assert.equal(calls,1);assert.equal(q('.showing-img').hidden,false)});

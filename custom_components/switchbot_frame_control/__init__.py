@@ -187,6 +187,7 @@ class Manager:
              'battery_charging':(getattr(self,'advert',None) or {}).get('battery_charging'),
              'displayed_slot':(getattr(self,'advert',None) or {}).get('displayed_slot'),
              'showing_slot':self.showing_slot()[0],'showing_source':self.showing_slot()[1],
+             'preview_slots':sorted(getattr(self,'preview_slots',None) or ()),
              'baby_picture_stored':bool(self.data['baby_indices']),
              'baby_notification_active':self.desired(),
              'manual_baby_active':bool(self.data.get('manual_baby')),
@@ -494,11 +495,25 @@ class Manager:
                 Gallery.write_private(path,output.getvalue())
                 # Keep the newest 100 renderings per frame.
                 for old in sorted(path.parent.glob('*.png'),key=lambda f:f.stat().st_mtime)[:-100]:old.unlink(missing_ok=True)
-            await self.hass.async_add_executor_job(write)
+                return self.scan_previews()
+            self.preview_slots=await self.hass.async_add_executor_job(write)
             self.data['shown_index']=slot
         except Exception as error:
             __import__('logging').getLogger('custom_components.switchbot_frame_control').warning(
                 'Could not store the picture preview for %s slot %s: %s',self.frame_id,slot,error)
+
+    def scan_previews(self):
+        """Slots that have a stored rendering (runs in the executor)."""
+        folder=Path(self.hass.config.path('frame_art_archive',self.frame_id,'shown'))
+        if not folder.is_dir():return set()
+        return {int(f.stem) for f in folder.glob('*.png') if f.stem.isdigit()}
+
+    async def load_previews(self):
+        try:self.preview_slots=await self.hass.async_add_executor_job(self.scan_previews)
+        except Exception as error:
+            self.preview_slots=set()
+            __import__('logging').getLogger('custom_components.switchbot_frame_control').warning(
+                'Could not list picture previews for %s: %s',self.frame_id,error)
 
     def showing_slot(self):
         """Slot on screen: the frame's own advertisement first, else the last slot Home Assistant selected."""
@@ -1264,6 +1279,7 @@ async def async_setup_entry(hass,entry):
     async def reload_options(hass,entry):
         if dict(entry.options)!=manager._loaded_options:await hass.config_entries.async_reload(entry.entry_id)
     entry.async_on_unload(entry.add_update_listener(reload_options))
+    await manager.load_previews()
     try:entry.async_on_unload(manager.watch_advertisements())
     except Exception as error:
         __import__('logging').getLogger('custom_components.switchbot_frame_control').warning(

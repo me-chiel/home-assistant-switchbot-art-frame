@@ -211,6 +211,14 @@ class FrameUploadCard extends HTMLElement {
     if(!Number.isInteger(slot)){if(!this.showingOk)box.hidden=true;return;}
     box.hidden=false;
     const key=frame.id+'/'+slot,how=source==='frame'?'reported by the frame':'last selected by Home Assistant';
+    // The integration lists which slots have a stored rendering: no guessing, no retries.
+    const stored=state?.attributes?.preview_slots;
+    if(Array.isArray(stored)&&!stored.includes(slot)){
+      if(this.showingKey!==key||this.showingOk){this.showingKey=key;this.showingOk=false;this.showingTried=0;this.showingFailures=0;}
+      img.hidden=true;
+      caption.textContent=`Now showing slot ${slot} (${how}). No preview: this picture was sent before previews were kept, or not from Home Assistant. Send it again from here to see it.`;
+      return;
+    }
     if(this.showingKey===key){
       if(this.showingOk&&this.showingUrl&&img.src===this.showingUrl&&!img.hidden){caption.textContent=`Now showing (${how}) · exact e-ink rendering`;return;}
       // Marked as loaded but the picture element is empty (card rebuilt): load it again.

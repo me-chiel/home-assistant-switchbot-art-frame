@@ -1,3 +1,7 @@
+# 0.7.2-beta.1-7in.14 (fork) — 13 December 2026
+
+- The status sensor lists `preview_slots` (slots with a stored rendering, read at startup and updated on each delivery). The card uses it: a slot without a rendering says so at once instead of retrying, and the picture loads as soon as a rendering exists.
+
 # 0.7.2-beta.1-7in.13 (fork) — 13 December 2026
 
 - Fix: the **Now showing** picture was loaded but never visible, because the card's stylesheet hides every `img` by default (`img{display:none}`) and the Now showing picture did not opt back in. It now sets `display:block`, with a regression test on the stylesheet.
