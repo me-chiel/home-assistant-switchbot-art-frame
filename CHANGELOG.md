@@ -1,3 +1,8 @@
+# 0.7.2-beta.1-7in.15 (fork) — 13 December 2026
+
+- **Now showing image entity** per AI Art Frame 2 (`image.<frame>_now_showing`, on the frame's device). Home Assistant serves the exact e-ink rendering itself through its image proxy, so it works on any dashboard card (picture-entity, tile), in the mobile app and in notifications, for every frame at once. It updates when the frame reports another slot or a rendering is stored; slots without a rendering show no picture and `has_preview: false`.
+- Card: `show_now_showing: false` hides the card's own Now showing block. The block no longer reloads its picture on every state update (it compared `img.src`, which WebKit may report differently), and only says "exact e-ink rendering" once the picture has actually been drawn.
+
 # 0.7.2-beta.1-7in.14 (fork) — 13 December 2026
 
 - The status sensor lists `preview_slots` (slots with a stored rendering, read at startup and updated on each delivery). The card uses it: a slot without a rendering says so at once instead of retrying, and the picture loads as soon as a rendering exists.

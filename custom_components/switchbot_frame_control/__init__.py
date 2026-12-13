@@ -173,9 +173,29 @@ class Manager:
         return max(180,(len(data)+8191)//8192*10)
 
     @callback
+    def add_showing_listener(self,listener):
+        """Call listener when the picture on screen (or its preview) changes; returns a remover."""
+        listeners=self.__dict__.setdefault('showing_listeners',[])
+        listeners.append(listener)
+        return lambda:listener in listeners and listeners.remove(listener)
+
+    @property
+    def showing_changed(self):
+        return self.__dict__.get('_showing_changed')
+
+    def notify_showing(self):
+        slot=self.showing_slot()[0]
+        signature=(slot,slot in (getattr(self,'preview_slots',None) or ()))
+        if self.__dict__.get('_showing_signature')==signature:return
+        self._showing_signature=signature
+        datetime_module=__import__('datetime')
+        self._showing_changed=datetime_module.datetime.now(datetime_module.timezone.utc)
+        for listener in list(self.__dict__.get('showing_listeners',[])):listener()
+
     def publish(self,status=None,error=None):
         if status:self.status=status
         self.error=error
+        self.notify_showing()
         self.hass.states.async_set(self.entity_id,self.status,
             {'friendly_name':self.name,'frame_id':self.frame_id,'icon':'mdi:image-frame',
              'last_action':self.last_action,'error':self.error,
@@ -1280,6 +1300,15 @@ async def async_setup_entry(hass,entry):
         if dict(entry.options)!=manager._loaded_options:await hass.config_entries.async_reload(entry.entry_id)
     entry.async_on_unload(entry.add_update_listener(reload_options))
     await manager.load_previews()
+    manager.notify_showing()
+    # Optional: the Now showing image entity. The frame keeps working without it.
+    manager.platforms=[]
+    try:
+        await hass.config_entries.async_forward_entry_setups(entry,['image'])
+        manager.platforms=['image']
+    except Exception as error:
+        __import__('logging').getLogger('custom_components.switchbot_frame_control').warning(
+            'Now showing image unavailable for %s: %s',manager.frame_id,error)
     try:entry.async_on_unload(manager.watch_advertisements())
     except Exception as error:
         __import__('logging').getLogger('custom_components.switchbot_frame_control').warning(
@@ -1294,6 +1323,8 @@ async def async_setup_entry(hass,entry):
 
 async def async_unload_entry(hass,entry):
     manager=entry.runtime_data
+    platforms=getattr(manager,'platforms',None) or []
+    if platforms and not await hass.config_entries.async_unload_platforms(entry,platforms):return False
     for task in list(manager.tasks):task.cancel()
     if manager.tasks:await asyncio.gather(*list(manager.tasks),return_exceptions=True)
     hass.data[DOMAIN].managers.pop(manager.frame_id,None)

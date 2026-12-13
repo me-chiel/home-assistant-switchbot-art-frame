@@ -199,11 +199,13 @@ class FrameUploadCard extends HTMLElement {
   nowMs(){return Date.now();}
   resetShowing(){
     if(this.showingUrl)URL.revokeObjectURL(this.showingUrl);
-    this.showingUrl=null;this.showingKey=null;this.showingOk=false;this.showingLoading=false;this.showingFailures=0;this.showingTried=0;
+    this.showingUrl=null;this.showingImg=null;this.showingKey=null;this.showingOk=false;this.showingLoading=false;this.showingFailures=0;this.showingTried=0;
   }
   renderShowing(frame,state){
     // The exact rendering of the slot the frame reports (or Home Assistant last selected).
     const box=this.shadowRoot.querySelector('.showing'),img=this.shadowRoot.querySelector('.showing-img'),caption=this.shadowRoot.querySelector('.showing-caption');
+    // show_now_showing: false hides this block (e.g. when the dashboard shows the image entities).
+    if(this.config?.show_now_showing===false){box.hidden=true;return;}
     const slot=state?.attributes?.showing_slot,source=state?.attributes?.showing_source;
     // While Home Assistant restarts the status sensor briefly disappears: keep the last
     // picture on screen instead of forgetting it, so it does not vanish after a restart.
@@ -220,8 +222,10 @@ class FrameUploadCard extends HTMLElement {
       return;
     }
     if(this.showingKey===key){
-      if(this.showingOk&&this.showingUrl&&img.src===this.showingUrl&&!img.hidden){caption.textContent=`Now showing (${how}) · exact e-ink rendering`;return;}
-      // Marked as loaded but the picture element is empty (card rebuilt): load it again.
+      // Compare the element itself, not img.src: browsers may report the source differently,
+      // and a mismatch would reload (and revoke) the picture on every state update.
+      if(this.showingOk&&this.showingImg===img&&!img.hidden)return;
+      // Marked as loaded but the picture element was replaced (card rebuilt): load it again.
       if(this.showingOk){this.showingOk=false;this.showingTried=0;}
       // A failed load is retried: Home Assistant may still have been starting.
       if(this.showingLoading||this.nowMs()-(this.showingTried||0)<(this.showingRetry||10000))return;
@@ -240,10 +244,13 @@ class FrameUploadCard extends HTMLElement {
       }
       const url=URL.createObjectURL(await response.blob());
       if(this.showingKey!==key){URL.revokeObjectURL(url);return;}
-      if(this.showingUrl)URL.revokeObjectURL(this.showingUrl);
-      this.showingUrl=url;img.src=url;img.alt=`Picture now showing on ${frame.name}`;img.hidden=false;
-      this.showingOk=true;this.showingFailures=0;
-      caption.textContent=`Now showing (${how}) · exact e-ink rendering`;
+      const previous=this.showingUrl;
+      this.showingUrl=url;this.showingImg=img;this.showingOk=true;this.showingFailures=0;
+      // Report success only once the browser has actually drawn the picture.
+      img.onload=()=>{if(this.showingUrl!==url)return;if(previous&&previous!==url)URL.revokeObjectURL(previous);caption.textContent=`Now showing (${how}) · exact e-ink rendering`;};
+      img.onerror=()=>{if(this.showingUrl!==url)return;this.showingOk=false;this.showingRetry=60000;img.hidden=true;caption.textContent=`Now showing slot ${slot} (${how}). The preview could not be displayed on this device.`;};
+      caption.textContent=`Now showing slot ${slot} (${how}). Drawing the preview…`;
+      img.alt=`Picture now showing on ${frame.name}`;img.src=url;img.hidden=false;
     }).catch(()=>{
       if(this.showingKey!==key)return;
       this.showingFailures=(this.showingFailures||0)+1;this.showingRetry=10000;
