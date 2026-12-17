@@ -712,10 +712,10 @@ class FrameBrowserCard extends HTMLElement{
 .empty{color:var(--secondary-text-color);text-align:center;font-size:.9em;padding:0 16px}
 .tag{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--primary-color);color:var(--text-primary-color,#fff);font-size:.75em;padding:2px 8px;border-radius:10px;white-space:nowrap}
 .tag[hidden]{display:none}
-.bar{display:flex;align-items:center;gap:8px;padding:6px 12px 12px}
-.bar button{font:inherit;border:none;border-radius:18px;cursor:pointer;height:36px}
-.arrow{width:36px;background:var(--secondary-background-color);color:var(--primary-text-color);font-size:1.2em}
-.choose{flex:1;background:var(--primary-color);color:var(--text-primary-color,#fff);font-weight:500}
+.bar{display:flex;align-items:center;gap:10px;padding:8px 12px 14px}
+.bar button{font:inherit;border:none;border-radius:24px;cursor:pointer;height:48px;touch-action:manipulation}
+.arrow{width:56px;background:var(--secondary-background-color);color:var(--primary-text-color);font-size:1.8em;line-height:1}
+.choose{flex:1;background:var(--primary-color);color:var(--text-primary-color,#fff);font-weight:500;font-size:1.05em}
 .bar button:disabled{opacity:.45;cursor:default}
 .msg{padding:0 12px 10px;font-size:.85em;color:var(--secondary-text-color)}.msg[data-error="true"]{color:var(--error-color)}.msg:empty{display:none}
 </style><ha-card><div class="head"><span class="name"></span><span class="count"></span></div>
@@ -770,20 +770,28 @@ class FrameBrowserCard extends HTMLElement{
     const img=slide.querySelector('img'),empty=slide.querySelector('.empty');
     if(img.getAttribute('src')===url)return;
     img.onload=()=>{img.hidden=false;empty.hidden=true};
-    img.onerror=()=>{img.hidden=true;empty.hidden=false;empty.textContent='Could not display this preview'};
+    img.onerror=()=>{img.hidden=true;empty.hidden=false;empty.textContent='Could not display this preview';this.loaded.delete(slot)};
     img.setAttribute('src',url);
+  }
+  async imageUrl(slot){
+    // A signed address lets the <img> load the picture directly, the way Home Assistant
+    // serves its own media; fetchWithAuth + blob is the fallback.
+    const path=`/api/switchbot_frame_control/showing/${this.config.frame_id}/${slot}`;
+    if(this._hass.callWS){
+      try{const r=await this._hass.callWS({type:'auth/sign_path',path,expires:86400});if(r?.path)return r.path}catch(e){}
+    }
+    const r=await this._hass.fetchWithAuth(path);
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return URL.createObjectURL(await r.blob());
   }
   async load(i){
     const slot=this.slots[i];if(slot===undefined||!this.previews.has(slot))return;
     if(this.loaded.has(slot)){this.paint(slot);return}
     this.loaded.set(slot,null);  // in flight
-    try{
-      const r=await this._hass.fetchWithAuth(`/api/switchbot_frame_control/showing/${this.config.frame_id}/${slot}`);
-      if(!r.ok)throw new Error(String(r.status));
-      this.loaded.set(slot,URL.createObjectURL(await r.blob()));this.paint(slot);
-    }catch(e){
+    try{this.loaded.set(slot,await this.imageUrl(slot));this.paint(slot)}
+    catch(e){
       this.loaded.delete(slot);
-      const empty=this.slideFor(slot)?.querySelector('.empty');if(empty)empty.textContent='Preview not available right now';
+      const empty=this.slideFor(slot)?.querySelector('.empty');if(empty)empty.textContent='Preview not available right now ('+(e?.message||e)+')';
     }
   }
   refresh(){

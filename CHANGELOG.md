@@ -1,3 +1,7 @@
+# 0.7.2-beta.1-7in.18 (fork) — 17 December 2026
+
+- Picture browser: pictures load through a Home Assistant signed address (`auth/sign_path`), falling back to an authenticated fetch; a failure now says why instead of staying on "Loading…". Larger touch targets (48 px buttons).
+
 # 0.7.2-beta.1-7in.17 (fork) — 17 December 2026
 
 - **Picture browser card** (`custom:frame-browser-card`, `frame_id` required; optional `name`, `height`). Swipe (or use ‹ ›) through the pictures sent from Home Assistant that are stored on an AI Art Frame 2, showing their exact e-ink renderings; swiping happens only on the phone or tablet, no Bluetooth. **Show on frame** selects the chosen slot. Opens on the picture the frame shows and marks it "On the frame now"; slots without a rendering can still be chosen.
