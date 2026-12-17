@@ -80,3 +80,15 @@ test('ChatGPT pictures: an OpenAI AI Task that can make images is found, and the
  const c=Object.create(Card.prototype);c.config={};c._hass={states:{'ai_task.openai_evaluation':{attributes:{friendly_name:'OpenAI Evaluation',supported_features:10}},'ai_task.openai_ai_task':{attributes:{friendly_name:'OpenAI AI Task',supported_features:7}},'ai_task.claude':{attributes:{friendly_name:'Claude AI Task',supported_features:3}}}};
  assert.equal(c.openaiEntity(),'ai_task.openai_ai_task');c._hass.states['ai_task.openai_ai_task'].attributes.supported_features=3;assert.equal(c.openaiEntity(),null,'a task that cannot make images is not offered');
  assert.match(Card.openaiInstructions('a fox',true),/^a fox[\s\S]*Portrait picture, taller than wide \(3:4\)/);assert.match(Card.openaiInstructions('a fox',false),/Landscape picture/);assert.match(Card.openaiInstructions('a fox',true),/only these six flat colours[\s\S]*#FFFF00[\s\S]*#008F00/);const rich=Card.openaiInstructions('a fox',true,false);assert.doesNotMatch(rich,/only these six flat colours/);assert.match(rich,/saturated colours/)});
+test('wall scene: screen sizes, default side-by-side layout and an explicit wall layout',()=>{
+ const p=Card.screenCm({panel_size:'7.1'},'portrait');assert.ok(Math.abs(p.w-10.82)<0.02&&Math.abs(p.h-14.43)<0.02);assert.equal(p.pw,1200);assert.equal(p.ph,1600);
+ const big=Card.screenCm({panel_size:'31.5'},'landscape');assert.ok(Math.abs(big.w-69.73)<0.05&&Math.abs(big.h-39.22)<0.05);
+ const frames=[{id:'top',name:'Top',panel_size:'7.1'},{id:'bottom',name:'Bottom',panel_size:'7.1'}],layouts={top:{orientation:'portrait'},bottom:{orientation:'portrait'}};
+ const side=Card.wallWindows(frames,layouts,null,2);assert.equal(side[0].x,0);assert.ok(Math.abs(side[1].x-(p.w+2))<1e-9);assert.equal(side[1].y,0);
+ const wall=Card.wallWindows(frames,layouts,[{frame_id:'bottom',x:80,y:24.8},{frame_id:'top',x:80,y:0}]);assert.equal(wall.length,2);assert.equal(wall[1].y,24.8)});
+test('wall scene: the picture always covers every frame and each crop matches its window',()=>{
+ const geo={bx:0,by:0,bw:23.64,bh:14.43};const place=Card.wallPlacement(geo,3000,2000,1,999,-999);
+ assert.ok(place.left<=1e-9&&place.left+3000*place.s>=geo.bw-1e-9,'covers horizontally');assert.ok(place.top<=1e-9&&place.top+2000*place.s>=geo.bh-1e-9,'covers vertically');
+ const win={x:12.82,y:0,w:10.82,h:14.43};const c=Card.wallCrop(win,place);assert.ok(c.sx>=0&&c.sx+c.sw<=3000+1e-6&&c.sy>=-1e-6&&c.sy+c.sh<=2000+1e-6);assert.ok(Math.abs(c.sw/c.sh-win.w/win.h)<1e-9)});
+test('wall scene: the AI is told where the gaps between the frames are',()=>{const c=Object.create(Card.prototype);c.config={};c.frames=[{id:'top',name:'Top',panel_size:'7.1'},{id:'bottom',name:'Bottom',panel_size:'7.1'}];c.layouts={top:{orientation:'portrait'},bottom:{orientation:'portrait'}};
+ c.wallMode=false;assert.equal(c.wallNote(),'');c.wallMode=true;const note=c.wallNote();assert.match(note,/across 2 separate frames/);assert.match(note,/vertical strip from 46% to 54% across/)});

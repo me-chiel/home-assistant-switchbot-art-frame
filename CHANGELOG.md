@@ -1,3 +1,9 @@
+# 0.7.2-beta.1-7in.29 (fork) — 17 December 2026
+
+- **Wall scene** (send view): One frame | Wall scene. A wall scene spreads one picture (photo, Claude or ChatGPT) over all frames as if seen through windows in the wall, at the same real-world scale on every frame. Drag to move it, slider to zoom; **Send to all frames** sends each frame its own cut-out in turn through the normal send, with a status per frame. The AIs get the wall's shape and are told where the gaps are.
+- Wall layout: without configuration the frames stand side by side, tops aligned, `wall_gap_cm` apart (default 2). Otherwise `wall:` lists each frame's top-left screen corner in cm, for example a 31.5" landscape frame with two portrait 7.1" frames to its right, tops and bottoms aligned:
+  `wall: [{frame_id: large, x: 0, y: 0}, {frame_id: top, x: 80.09, y: 0}, {frame_id: bottom, x: 80.09, y: 24.79}]`
+
 # 0.7.2-beta.1-7in.28 (fork) — 17 December 2026
 
 - Send view: the ChatGPT option is its own menu choice, **Describe it to ChatGPT**, with a tick box **Only the frame's 6 colours** (on by default, remembered on the device): ticked asks for a flat poster in black, white, yellow, red, blue and green; unticked for a richer, photo-like picture with e-ink-friendly contrast.

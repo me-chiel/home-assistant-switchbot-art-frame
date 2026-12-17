@@ -366,6 +366,16 @@ class FrameUploadCard extends HTMLElement {
 .v-ic{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(3,169,244,.15);color:var(--primary-color);flex:0 0 auto}
 .v-go{color:var(--secondary-text-color);font-size:1.4em}.v-later{font-size:.75em;font-weight:600;color:var(--secondary-text-color);border:1px solid var(--divider-color);border-radius:8px;padding:2px 7px}
 .v-src:disabled{opacity:.6;cursor:default}
+.v-target{display:flex;background:var(--secondary-background-color,rgba(127,127,127,.12));border-radius:14px;padding:4px;gap:4px}
+.v-target button{flex:1;min-height:44px;border-radius:11px!important;background:transparent!important;color:var(--secondary-text-color)!important;font-weight:500}
+.v-target button[aria-pressed="true"]{background:var(--card-background-color,#1c1d22)!important;color:var(--primary-text-color)!important;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.25);outline:none!important}
+:host([data-wall]) .v-frames,:host([data-wall]) .v-step3,:host([data-wall]) .orient,:host([data-wall]) .colour-row,:host([data-wall]) .preview,:host([data-wall]) .send,:host([data-wall]) .mount{display:none!important}
+.v-scene{display:flex;flex-direction:column;gap:10px}.v-scene[hidden]{display:none}
+.v-scene-hint{margin:0;color:var(--secondary-text-color);font-size:.9em}
+.v-scene-canvas{width:100%;border-radius:12px;background:#0b0c0f;touch-action:none;cursor:grab;display:block}
+.v-zoom-label{display:flex;align-items:center;gap:10px;font-size:.9em;color:var(--secondary-text-color)}.v-zoom{flex:1;display:block!important;margin:0!important;accent-color:var(--primary-color)}
+.v-send-wall{height:52px;font-weight:600;font-size:1.05em}
+.v-wall-status{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:.9em}.v-wall-status:empty{display:none}.v-wall-status [data-state="error"]{color:var(--error-color,#b3261e)}.v-wall-status [data-state="done"]{color:var(--success-color,#2e7d32)}
 .v-claude-panel{display:flex;flex-direction:column;gap:8px}.v-claude-panel[hidden]{display:none}
 .v-prompt{margin:0!important;min-height:84px!important}.v-prompt-label{font-size:.9em;color:var(--secondary-text-color)}
 .v-draw{height:48px;font-weight:600}
@@ -388,13 +398,16 @@ class FrameUploadCard extends HTMLElement {
     const body=root.querySelector('.body');
     const frames='<div class="v-frames" role="group" aria-label="Frame"></div>';
     if(view==='send'){
-      body.insertAdjacentHTML('afterbegin',`<div class="v-step">1 · Choose a picture</div>
+      body.insertAdjacentHTML('afterbegin',`<div class="v-target" role="group" aria-label="Send to"><button class="v-t-one" aria-pressed="true">One frame</button><button class="v-t-wall" aria-pressed="false">Wall scene</button></div>
+<div class="v-step">1 · Choose a picture</div>
 <button class="v-src v-photo"><span class="v-ic">${icon('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>')}</span><span><b>Photo or file</b><small>From your photos, camera or a folder</small></span><span class="v-go">›</span></button>
 <button class="v-src v-claude" aria-expanded="false"><span class="v-ic">${icon('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>')}</span><span><b>Describe it to Claude</b><small>Type an idea, Claude draws a simple picture</small></span><span class="v-go">›</span></button>
 <button class="v-src v-openai" aria-expanded="false" hidden><span class="v-ic">${icon('<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>')}</span><span><b>Describe it to ChatGPT</b><small>Type an idea, ChatGPT paints a picture</small></span><span class="v-go">›</span></button>
 <div class="v-claude-panel" hidden><label class="v-prompt-label" for="v-prompt">What should Claude draw?</label><textarea id="v-prompt" class="v-prompt" rows="3" maxlength="600" placeholder="A fox sleeping under the moon, calm night colours"></textarea><label class="v-six" hidden><input type="checkbox" class="v-six-box" checked> <span>Only the frame’s 6 colours<small>Flat poster style in black, white, yellow, red, blue and green. Untick for a richer, photo-like picture.</small></span></label><button class="v-draw">Draw it</button><div class="v-progress" hidden><div class="v-bar" role="progressbar" aria-label="Claude is drawing"><div class="v-bar-fill"></div></div><div class="v-steps"><span class="v-s" data-s="1">Idea sent</span><span class="v-s v-s2" data-s="2">Claude draws</span><span class="v-s" data-s="3">Picture ready</span></div></div><p class="v-draw-status" role="status" aria-live="polite"></p></div>
-<div class="v-step">2 · Choose the frame</div>${frames}<div class="v-step">3 · Check and send</div>`);
-      root.querySelector('.v-photo').onclick=()=>root.querySelector('input[type=file]').click();
+<div class="v-step v-step2">2 · Choose the frame</div>${frames}<div class="v-scene" hidden><p class="v-scene-hint">Choose a picture above. It is spread over your frames as one scene; drag to move it, use the slider to zoom.</p><canvas class="v-scene-canvas" aria-label="Your frames on the wall with the picture"></canvas><label class="v-zoom-label">Zoom <input type="range" class="v-zoom" min="1" max="3" step="0.01" value="1" aria-label="Zoom"></label><button class="v-send-wall" disabled>Send to all frames</button><ol class="v-wall-status"></ol></div><div class="v-step v-step3">3 · Check and send</div>`);
+      root.querySelector('.v-photo').onclick=()=>this.wallMode?this.pickWallPhoto():root.querySelector('input[type=file]').click();
+      root.querySelector('.v-t-one').onclick=()=>this.setWallMode(false);root.querySelector('.v-t-wall').onclick=()=>this.setWallMode(true);
+      this.bindWallCanvas();
       // One idea panel for both painters; the tile you tap decides who makes the picture.
       const claude=root.querySelector('.v-claude'),openai=root.querySelector('.v-openai'),panel=root.querySelector('.v-claude-panel');
       const open=mode=>{const same=!panel.hidden&&this.aiMode===mode;this.aiMode=mode;panel.hidden=same;
@@ -446,6 +459,7 @@ class FrameUploadCard extends HTMLElement {
         this.frameThumb(b.querySelector('.v-thumb'),f?.id,st.showing_slot,(st.preview_slots||[]).includes(st.showing_slot));
       }
     }
+    if(this.wallMode&&!this.wall)this.drawWall();
     const openaiTile=root.querySelector('.v-openai');if(openaiTile)openaiTile.hidden=!this.openaiEntity();
     const mode=root.querySelector('.v-mode');if(mode&&document.activeElement!==this)mode.value=state?.attributes?.connection_mode||'local';
   }
@@ -456,6 +470,10 @@ class FrameUploadCard extends HTMLElement {
     return this.config?.claude_entity||ids.find(id=>/claude|anthropic/i.test(id+' '+(this._hass.states[id].attributes?.friendly_name||'')))||null;
   }
   claudeSize(){
+    // A wall scene is drawn in the shape of the whole wall, sharp enough for the most detailed frame.
+    if(this.wallMode){const g=this.wallGeometry();if(g.windows.length){const long=800,landscape=g.bw>=g.bh;
+      const w=landscape?long:Math.round(long*g.bw/g.bh),h=landscape?Math.round(long*g.bh/g.bw):long;
+      return {w,h,scale:Math.min(4,Math.max(2,Math.ceil(g.pxPerCm*Math.max(g.bw,g.bh)/long)))}}}
     const portrait=this.shadowRoot.querySelector('#orientation')?.value==='portrait';
     return portrait?{w:600,h:800,scale:2}:{w:800,h:600,scale:2};
   }
@@ -516,6 +534,7 @@ Rules:
     show();const tick=setInterval(show,1000);setTimeout(()=>{if(phase.startsWith('Sending')){phase=`${painter} is ${painter==='Claude'?'drawing':'painting'}…`;step(2)}},1500);
     try{
       const jpeg=await make(idea,size,()=>{phase='Turning it into a picture for the frame…';step(3);show()});
+      if(this.wallMode){await this.setWallSource('data:image/jpeg;base64,'+jpeg);status.textContent='Here it is. Move it into place, then Send to all frames — or press Another version.';button.textContent='Another version';return}
       this.generatedData=jpeg;this.preparedSource=false;
       const file=root.querySelector('input[type=file]');if(file)file.value='';
       this.sourceURL='data:image/jpeg;base64,'+jpeg;await this.refreshPreview();send.disabled=false;
@@ -528,7 +547,7 @@ Rules:
     return this.runAiPicture('Claude',async(idea,{w,h,scale},converting)=>{
       const entity=this.claudeEntity();
       if(!entity)throw new Error('No Claude AI Task found. Add the Anthropic integration in Home Assistant first.');
-      const result=await this._hass.callService('ai_task','generate_data',{task_name:'Art frame drawing',entity_id:entity,instructions:FrameUploadCard.claudeInstructions(idea,w,h)},undefined,false,true);
+      const result=await this._hass.callService('ai_task','generate_data',{task_name:'Art frame drawing',entity_id:entity,instructions:FrameUploadCard.claudeInstructions(idea,w,h)+this.wallNote()},undefined,false,true);
       converting();
       const reply=result?.response?.data;
       const svg=this.cleanSvg(FrameUploadCard.extractSvg(typeof reply==='string'?reply:JSON.stringify(reply)),w,h);
@@ -566,12 +585,146 @@ ${shape} Style: a flat poster illustration for a colour e-ink frame whose screen
     return this.runAiPicture('ChatGPT',async(idea,{w,h,scale},converting)=>{
       const entity=this.openaiEntity();
       if(!entity)throw new Error('No OpenAI AI Task that can make images was found. Add the OpenAI integration in Home Assistant first.');
-      const result=await this._hass.callService('ai_task','generate_image',{task_name:'Art frame picture',entity_id:entity,instructions:FrameUploadCard.openaiInstructions(idea,h>w,this.shadowRoot.querySelector('.v-six-box')?.checked!==false)},undefined,false,true);
+      const result=await this._hass.callService('ai_task','generate_image',{task_name:'Art frame picture',entity_id:entity,instructions:FrameUploadCard.openaiInstructions(idea,h>w,this.shadowRoot.querySelector('.v-six-box')?.checked!==false)+this.wallNote()},undefined,false,true);
       const url=result?.response?.url;if(!url)throw new Error('ChatGPT did not return a picture. Try again or describe it differently.');
       const response=await this._hass.fetchWithAuth(url);if(!response.ok)throw new Error('The picture could not be fetched from Home Assistant ('+response.status+').');
       converting();
       return this.rasterToJpeg(await response.blob(),w*scale,h*scale);
     });
+  }
+  // ---- Wall scene: one picture spread over several frames, as seen through windows in the wall.
+  static PANELS={'7.1':[1600,1200],'7.3':[800,480],'13.3':[1600,1200],'31.5':[2560,1440]};
+  // Visible screen size in cm and pixels for a frame in an orientation.
+  static screenCm(frame,orientation){
+    const [W,H]=FrameUploadCard.PANELS[frame.panel_size]||[frame.width||1600,Math.round((frame.width||1600)*3/4)];
+    const k=(parseFloat(frame.panel_size)||7.1)*2.54/Math.hypot(W,H);
+    return orientation==='portrait'?{w:H*k,h:W*k,pw:H,ph:W}:{w:W*k,h:H*k,pw:W,ph:H};
+  }
+  // config wall: [{frame_id, x, y}] = top-left corner of each visible screen in cm. Without it the
+  // frames stand side by side, tops aligned, wall_gap_cm apart (default 2 cm).
+  static wallWindows(frames,layouts,wall,gap=2){
+    const out=[];let x=0;
+    for(const f of frames||[]){
+      const at=(wall||[]).find(e=>e.frame_id===f.id);if(wall?.length&&!at)continue;
+      const s=FrameUploadCard.screenCm(f,layouts?.[f.id]?.orientation||'landscape');
+      out.push({id:f.id,name:f.name,x:at?Number(at.x):x,y:at?Number(at.y):0,...s});x+=s.w+gap;
+    }
+    return out;
+  }
+  // For the AI: where the gaps between the frames fall, as percentages of the picture.
+  wallNote(){
+    if(!this.wallMode)return '';
+    const g=this.wallGeometry(),ws=g.windows;if(ws.length<2)return '';
+    const cuts=new Set(),pct=v=>Math.round(v*100);
+    for(const a of ws)for(const b of ws){
+      if(b.x>=a.x+a.w-0.01)cuts.add(`a vertical strip from ${pct((a.x+a.w-g.bx)/g.bw)}% to ${pct((b.x-g.bx)/g.bw)}% across`);
+      if(b.y>=a.y+a.h-0.01)cuts.add(`a horizontal strip from ${pct((a.y+a.h-g.by)/g.bh)}% to ${pct((b.y-g.by)/g.bh)}% down`);
+    }
+    return `\n\nThis picture is shown as one scene across ${ws.length} separate frames on a wall; the wall hides ${[...cuts].join(', ')}. Keep faces, the main subject and important details out of those strips, and let the scene flow naturally across the frames.`;
+  }
+  wallGeometry(){
+    const windows=FrameUploadCard.wallWindows(this.frames,this.layouts,this.config?.wall,this.config?.wall_gap_cm??2);
+    if(!windows.length)return {windows,bx:0,by:0,bw:1,bh:1,pxPerCm:100};
+    const bx=Math.min(...windows.map(w=>w.x)),by=Math.min(...windows.map(w=>w.y));
+    const bw=Math.max(...windows.map(w=>w.x+w.w))-bx,bh=Math.max(...windows.map(w=>w.y+w.h))-by;
+    return {windows,bx,by,bw,bh,pxPerCm:Math.max(...windows.map(w=>w.pw/w.w))};
+  }
+  // Where the picture lies on the wall (cm): it always covers every window.
+  static wallPlacement(geo,iw,ih,zoom,panX,panY){
+    const s=Math.max(geo.bw/iw,geo.bh/ih)*zoom,pw=iw*s,ph=ih*s;
+    const mx=(pw-geo.bw)/2,my=(ph-geo.bh)/2;
+    const px=Math.max(-mx,Math.min(mx,panX)),py=Math.max(-my,Math.min(my,panY));
+    return {left:geo.bx+(geo.bw-pw)/2+px,top:geo.by+(geo.bh-ph)/2+py,s,panX:px,panY:py};
+  }
+  // The part of the picture behind one window, in picture pixels.
+  static wallCrop(win,place){return {sx:(win.x-place.left)/place.s,sy:(win.y-place.top)/place.s,sw:win.w/place.s,sh:win.h/place.s}}
+  setWallMode(on){
+    this.wallMode=!!on;const root=this.shadowRoot;
+    if(on)this.setAttribute('data-wall','');else this.removeAttribute('data-wall');
+    root.querySelector('.v-t-one').setAttribute('aria-pressed',String(!on));root.querySelector('.v-t-wall').setAttribute('aria-pressed',String(!!on));
+    root.querySelector('.v-scene').hidden=!on;
+    root.querySelector('.v-step2').textContent=on?'2 · Place it on your wall':'2 · Choose the frame';
+    if(on)this.drawWall();
+  }
+  pickWallPhoto(){
+    // A separate, temporary picker: the card's own file input belongs to the one-frame flow.
+    const input=document.createElement('input');input.type='file';input.accept='image/*';input.style.display='none';
+    input.onchange=async()=>{const file=input.files?.[0];input.remove();if(!file)return;
+      const url=URL.createObjectURL(file);try{await this.setWallSource(url)}finally{URL.revokeObjectURL(url)}};
+    document.body.append(input);input.click();
+  }
+  async setWallSource(url){
+    const img=new Image();img.decoding='async';
+    await new Promise((ok,fail)=>{img.onload=ok;img.onerror=()=>fail(new Error('This picture could not be opened.'));img.src=url});
+    // Keep at most 4000 px on the long side: plenty for every frame, gentle on phone memory.
+    const k=Math.min(1,4000/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
+    c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    this.wall={img:c,zoom:1,panX:0,panY:0};this.shadowRoot.querySelector('.v-zoom').value='1';
+    this.shadowRoot.querySelector('.v-wall-status').replaceChildren();
+    this.shadowRoot.querySelector('.v-send-wall').disabled=false;this.drawWall();
+    this.shadowRoot.querySelector('.v-scene')?.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  bindWallCanvas(){
+    const root=this.shadowRoot,canvas=root.querySelector('.v-scene-canvas');let drag=null;
+    canvas.onpointerdown=e=>{if(!this.wall)return;drag={x:e.clientX,y:e.clientY,px:this.wall.panX,py:this.wall.panY};canvas.setPointerCapture(e.pointerId)};
+    canvas.onpointermove=e=>{if(!drag)return;const cmPerCss=this.wallView?.cmPerCss||0.05;
+      this.wall.panX=drag.px+(e.clientX-drag.x)*cmPerCss;this.wall.panY=drag.py+(e.clientY-drag.y)*cmPerCss;this.drawWall()};
+    canvas.onpointerup=canvas.onpointercancel=()=>{drag=null};
+    root.querySelector('.v-zoom').oninput=e=>{if(this.wall){this.wall.zoom=Number(e.target.value);this.drawWall()}};
+    root.querySelector('.v-send-wall').onclick=()=>this.sendWall();
+    if(window.ResizeObserver)new ResizeObserver(()=>this.drawWall()).observe(canvas);
+  }
+  drawWall(){
+    const canvas=this.shadowRoot?.querySelector('.v-scene-canvas');if(!canvas||!this.wallMode)return;
+    const geo=this.wallGeometry(),margin=Math.max(geo.bw,geo.bh)*0.06,cssW=canvas.clientWidth||340;
+    const cmW=geo.bw+2*margin,cmH=geo.bh+2*margin,cssH=Math.round(cssW*cmH/cmW),dpr=window.devicePixelRatio||1;
+    canvas.style.height=cssH+'px';canvas.width=Math.round(cssW*dpr);canvas.height=Math.round(cssH*dpr);
+    const k=canvas.width/cmW,X=cm=>(cm-geo.bx+margin)*k,Y=cm=>(cm-geo.by+margin)*k,ctx=canvas.getContext('2d');
+    this.wallView={cmPerCss:cmW/cssW};
+    ctx.fillStyle='#2a2c33';ctx.fillRect(0,0,canvas.width,canvas.height);
+    let place=null;
+    if(this.wall){
+      place=FrameUploadCard.wallPlacement(geo,this.wall.img.width,this.wall.img.height,this.wall.zoom,this.wall.panX,this.wall.panY);
+      this.wall.panX=place.panX;this.wall.panY=place.panY;
+      const draw=()=>ctx.drawImage(this.wall.img,X(place.left),Y(place.top),this.wall.img.width*place.s*k,this.wall.img.height*place.s*k);
+      ctx.globalAlpha=0.28;draw();ctx.globalAlpha=1;   // the wall between the frames: a faint hint of the scene
+      for(const w of geo.windows){ctx.save();ctx.beginPath();ctx.rect(X(w.x),Y(w.y),w.w*k,w.h*k);ctx.clip();draw();ctx.restore()}
+    }
+    ctx.font=`${Math.round(12*dpr)}px sans-serif`;ctx.textBaseline='top';
+    for(const w of geo.windows){
+      ctx.lineWidth=2*dpr;ctx.strokeStyle='#ffffff';ctx.strokeRect(X(w.x),Y(w.y),w.w*k,w.h*k);
+      if(!this.wall){ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(X(w.x),Y(w.y),w.w*k,w.h*k)}
+      const label=w.name,tw=ctx.measureText(label).width+10*dpr;
+      ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(X(w.x)+4*dpr,Y(w.y)+4*dpr,tw,18*dpr);ctx.fillStyle='#fff';ctx.fillText(label,X(w.x)+9*dpr,Y(w.y)+7*dpr);
+    }
+  }
+  wallPart(win,place){
+    const c=FrameUploadCard.wallCrop(win,place),out=document.createElement('canvas');out.width=win.pw;out.height=win.ph;
+    const ctx=out.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,out.width,out.height);
+    ctx.drawImage(this.wall.img,c.sx,c.sy,c.sw,c.sh,0,0,out.width,out.height);
+    const data=out.toDataURL('image/jpeg',0.92);out.width=out.height=0;return data.slice(data.indexOf(',')+1);
+  }
+  // Send each frame its own part, one after another, through the card's normal send.
+  async sendWall(){
+    if(!this.wall||this.wallSending)return;
+    const root=this.shadowRoot,button=root.querySelector('.v-send-wall'),list=root.querySelector('.v-wall-status');
+    const geo=this.wallGeometry(),place=FrameUploadCard.wallPlacement(geo,this.wall.img.width,this.wall.img.height,this.wall.zoom,this.wall.panX,this.wall.panY);
+    const parts=geo.windows.map(w=>({w,data:this.wallPart(w,place)}));
+    list.replaceChildren(...parts.map(({w})=>{const li=document.createElement('li');li.dataset.id=w.id;li.textContent=`${w.name}: waiting`;return li}));
+    this.wallSending=true;button.disabled=true;
+    const file=root.querySelector('input[type=file]');if(file)file.value='';
+    try{
+      for(const {w,data} of parts){
+        const li=list.querySelector(`[data-id="${CSS.escape(w.id)}"]`);li.dataset.state='busy';li.textContent=`${w.name}: sending…`;
+        const select=root.querySelector('#frame');select.value=w.id;this.selectedFrame=w.id;this.restoreLayout();this.restoreColour?.();
+        this.generatedData=data;this.preparedSource=false;this.sourceURL='data:image/jpeg;base64,'+data;
+        await this.refreshPreview();await this.send();
+        const failed=[root.querySelector('.send-error')?.textContent,root.querySelector('.result')?.textContent].find(t=>t&&t.trim());
+        const asked=!root.querySelector('.override-confirm').hidden||!root.querySelector('.replace-confirm').hidden;
+        if(failed||asked){li.dataset.state='error';li.textContent=`${w.name}: ${failed||'needs your answer in the question below'}`;break}
+        li.dataset.state='done';li.textContent=`${w.name}: sent ✓`;
+      }
+    }finally{this.wallSending=false;button.disabled=false}
   }
   // Each frame button shows the picture that is on that frame now.
   async frameThumb(img,id,slot,has){
