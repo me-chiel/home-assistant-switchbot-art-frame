@@ -390,12 +390,21 @@ class FrameUploadCard extends HTMLElement {
       body.insertAdjacentHTML('afterbegin',`<div class="v-step">1 · Choose a picture</div>
 <button class="v-src v-photo"><span class="v-ic">${icon('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>')}</span><span><b>Photo or file</b><small>From your photos, camera or a folder</small></span><span class="v-go">›</span></button>
 <button class="v-src v-claude" aria-expanded="false"><span class="v-ic">${icon('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>')}</span><span><b>Describe it to Claude</b><small>Type an idea, Claude draws a simple picture</small></span><span class="v-go">›</span></button>
-<div class="v-claude-panel" hidden><label class="v-prompt-label" for="v-prompt">What should Claude draw?</label><textarea id="v-prompt" class="v-prompt" rows="3" maxlength="600" placeholder="A fox sleeping under the moon, calm night colours"></textarea><button class="v-draw">Draw it</button><div class="v-progress" hidden><div class="v-bar" role="progressbar" aria-label="Claude is drawing"><div class="v-bar-fill"></div></div><div class="v-steps"><span class="v-s" data-s="1">Idea sent</span><span class="v-s" data-s="2">Claude draws</span><span class="v-s" data-s="3">Picture ready</span></div></div><p class="v-draw-status" role="status" aria-live="polite"></p></div>
+<button class="v-src v-openai" aria-expanded="false" hidden><span class="v-ic">${icon('<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>')}</span><span><b>Ask ChatGPT for a picture</b><small>Type an idea, ChatGPT paints a full picture</small></span><span class="v-go">›</span></button>
+<div class="v-claude-panel" hidden><label class="v-prompt-label" for="v-prompt">What should Claude draw?</label><textarea id="v-prompt" class="v-prompt" rows="3" maxlength="600" placeholder="A fox sleeping under the moon, calm night colours"></textarea><button class="v-draw">Draw it</button><div class="v-progress" hidden><div class="v-bar" role="progressbar" aria-label="Claude is drawing"><div class="v-bar-fill"></div></div><div class="v-steps"><span class="v-s" data-s="1">Idea sent</span><span class="v-s v-s2" data-s="2">Claude draws</span><span class="v-s" data-s="3">Picture ready</span></div></div><p class="v-draw-status" role="status" aria-live="polite"></p></div>
 <div class="v-step">2 · Choose the frame</div>${frames}<div class="v-step">3 · Check and send</div>`);
       root.querySelector('.v-photo').onclick=()=>root.querySelector('input[type=file]').click();
-      const claude=root.querySelector('.v-claude'),panel=root.querySelector('.v-claude-panel');
-      claude.onclick=()=>{panel.hidden=!panel.hidden;claude.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden)root.querySelector('.v-prompt').focus()};
-      root.querySelector('.v-draw').onclick=()=>this.drawWithClaude();
+      // One idea panel for both painters; the tile you tap decides who makes the picture.
+      const claude=root.querySelector('.v-claude'),openai=root.querySelector('.v-openai'),panel=root.querySelector('.v-claude-panel');
+      const open=mode=>{const same=!panel.hidden&&this.aiMode===mode;this.aiMode=mode;panel.hidden=same;
+        claude.setAttribute('aria-expanded',String(!same&&mode==='claude'));openai.setAttribute('aria-expanded',String(!same&&mode==='openai'));
+        (mode==='openai'?openai:claude).after(panel);
+        root.querySelector('.v-prompt-label').textContent=mode==='openai'?'What should ChatGPT paint?':'What should Claude draw?';
+        root.querySelector('.v-s2').textContent=mode==='openai'?'ChatGPT paints':'Claude draws';
+        const draw=root.querySelector('.v-draw');if(!draw.disabled)draw.textContent=mode==='openai'?'Paint it':'Draw it';
+        root.querySelector('.v-draw-status').textContent='';if(!same)root.querySelector('.v-prompt').focus()};
+      claude.onclick=()=>open('claude');openai.onclick=()=>open('openai');
+      root.querySelector('.v-draw').onclick=()=>this.aiMode==='openai'?this.paintWithOpenAI():this.drawWithClaude();
     }else{
       body.insertAdjacentHTML('afterbegin',`${frames}
 <div class="v-row"><span>Connection<small>How pictures reach this frame</small></span><select class="v-mode" aria-label="Connection"><option value="local">Bluetooth</option><option value="hybrid">Prefer Bluetooth</option><option value="wifi">Wi-Fi only</option></select></div>`);
@@ -432,6 +441,7 @@ class FrameUploadCard extends HTMLElement {
         this.frameThumb(b.querySelector('.v-thumb'),f?.id,st.showing_slot,(st.preview_slots||[]).includes(st.showing_slot));
       }
     }
+    const openaiTile=root.querySelector('.v-openai');if(openaiTile)openaiTile.hidden=!this.openaiEntity();
     const mode=root.querySelector('.v-mode');if(mode&&document.activeElement!==this)mode.value=state?.attributes?.connection_mode||'local';
   }
   // "Describe it to Claude": Claude (through Home Assistant's AI Task) draws a simple
@@ -488,31 +498,71 @@ Rules:
       const data=canvas.toDataURL('image/jpeg',0.92);canvas.width=canvas.height=0;return data.slice(data.indexOf(',')+1);
     }finally{URL.revokeObjectURL(url)}
   }
-  async drawWithClaude(){
+  // Shared flow for both painters: progress, preview, Another version, errors.
+  async runAiPicture(painter,make){
     const root=this.shadowRoot,idea=root.querySelector('.v-prompt').value.trim(),button=root.querySelector('.v-draw'),status=root.querySelector('.v-draw-status'),send=root.querySelector('.send');
     status.dataset.error='false';
-    if(!idea){status.textContent='Describe what Claude should draw first.';return}
-    const entity=this.claudeEntity();
-    if(!entity){status.dataset.error='true';status.textContent='No Claude AI Task found. Add the Anthropic integration in Home Assistant first.';return}
-    const {w,h,scale}=this.claudeSize(),started=Date.now(),progress=root.querySelector('.v-progress');
+    if(!idea){status.textContent=`Describe what ${painter} should make first.`;return}
+    const size=this.claudeSize(),started=Date.now(),progress=root.querySelector('.v-progress');
     const step=n=>{for(const el of root.querySelectorAll('.v-s'))el.dataset.on=Number(el.dataset.s)<n?'done':Number(el.dataset.s)===n?'now':''};
     button.disabled=true;send.disabled=true;this.clearSendFeedback?.();progress.hidden=false;step(1);
-    let phase='Sending your idea to Claude…';
+    let phase=`Sending your idea to ${painter}…`;
     const show=()=>{const t=Math.floor((Date.now()-started)/1000);status.textContent=`${phase} ${t} s${t<60?' · usually 20–60 s':''}`};
-    show();const tick=setInterval(show,1000);setTimeout(()=>{if(phase.startsWith('Sending')){phase='Claude is drawing…';step(2)}},1500);
+    show();const tick=setInterval(show,1000);setTimeout(()=>{if(phase.startsWith('Sending')){phase=`${painter} is ${painter==='Claude'?'drawing':'painting'}…`;step(2)}},1500);
     try{
-      const result=await this._hass.callService('ai_task','generate_data',{task_name:'Art frame drawing',entity_id:entity,instructions:FrameUploadCard.claudeInstructions(idea,w,h)},undefined,false,true);
-      phase='Turning the drawing into a picture…';step(3);show();
-      const reply=result?.response?.data;
-      const svg=this.cleanSvg(FrameUploadCard.extractSvg(typeof reply==='string'?reply:JSON.stringify(reply)),w,h);
-      const jpeg=await this.svgToJpeg(svg,w,h,scale);
+      const jpeg=await make(idea,size,()=>{phase='Turning it into a picture for the frame…';step(3);show()});
       this.generatedData=jpeg;this.preparedSource=false;
       const file=root.querySelector('input[type=file]');if(file)file.value='';
       this.sourceURL='data:image/jpeg;base64,'+jpeg;await this.refreshPreview();send.disabled=false;
       status.textContent='Here it is. Send it to the frame, or press Another version.';button.textContent='Another version';
       root.querySelector('.v-step:nth-of-type(2)')?.scrollIntoView({behavior:'smooth',block:'start'});
-    }catch(error){status.dataset.error='true';status.textContent=error?.message||'Claude could not draw this. Try again.'}
+    }catch(error){status.dataset.error='true';status.textContent=error?.message||`${painter} could not make this. Try again.`}
     finally{clearInterval(tick);button.disabled=false;progress.hidden=true}
+  }
+  async drawWithClaude(){
+    return this.runAiPicture('Claude',async(idea,{w,h,scale},converting)=>{
+      const entity=this.claudeEntity();
+      if(!entity)throw new Error('No Claude AI Task found. Add the Anthropic integration in Home Assistant first.');
+      const result=await this._hass.callService('ai_task','generate_data',{task_name:'Art frame drawing',entity_id:entity,instructions:FrameUploadCard.claudeInstructions(idea,w,h)},undefined,false,true);
+      converting();
+      const reply=result?.response?.data;
+      const svg=this.cleanSvg(FrameUploadCard.extractSvg(typeof reply==='string'?reply:JSON.stringify(reply)),w,h);
+      return this.svgToJpeg(svg,w,h,scale);
+    });
+  }
+  // "Ask ChatGPT for a picture": Home Assistant's OpenAI AI Task (ai_task.generate_image)
+  // paints the picture; the browser fetches it and converts it to a JPEG for the send flow.
+  openaiEntity(){
+    const states=this._hass?.states||{};
+    if(this.config?.openai_entity)return this.config.openai_entity;
+    return Object.keys(states).find(id=>id.startsWith('ai_task.')&&((states[id].attributes?.supported_features||0)&4)&&/openai|chatgpt|gpt/i.test(id+' '+(states[id].attributes?.friendly_name||'')))||null;
+  }
+  static openaiInstructions(idea,portrait){
+    return `${idea}
+
+${portrait?'Portrait picture, taller than wide (3:4).':'Landscape picture, wider than tall (4:3).'} It will be shown on a colour e-ink photo frame that can only show black, white, red, yellow, blue and green: use bold, saturated colours, strong contrast and clear shapes; avoid fine noise, tiny details, soft pastel gradients and text.`;
+  }
+  async rasterToJpeg(blob,w,h){
+    const url=URL.createObjectURL(blob);
+    try{
+      const img=new Image();img.decoding='async';
+      await new Promise((ok,fail)=>{img.onload=ok;img.onerror=()=>fail(new Error('The picture could not be opened on this device.'));img.src=url});
+      const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+      const ctx=canvas.getContext('2d'),r=Math.max(w/img.naturalWidth,h/img.naturalHeight),dw=img.naturalWidth*r,dh=img.naturalHeight*r;
+      ctx.fillStyle='#ffffff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,(w-dw)/2,(h-dh)/2,dw,dh);
+      const data=canvas.toDataURL('image/jpeg',0.92);canvas.width=canvas.height=0;return data.slice(data.indexOf(',')+1);
+    }finally{URL.revokeObjectURL(url)}
+  }
+  async paintWithOpenAI(){
+    return this.runAiPicture('ChatGPT',async(idea,{w,h,scale},converting)=>{
+      const entity=this.openaiEntity();
+      if(!entity)throw new Error('No OpenAI AI Task that can make images was found. Add the OpenAI integration in Home Assistant first.');
+      const result=await this._hass.callService('ai_task','generate_image',{task_name:'Art frame picture',entity_id:entity,instructions:FrameUploadCard.openaiInstructions(idea,h>w)},undefined,false,true);
+      const url=result?.response?.url;if(!url)throw new Error('ChatGPT did not return a picture. Try again or describe it differently.');
+      const response=await this._hass.fetchWithAuth(url);if(!response.ok)throw new Error('The picture could not be fetched from Home Assistant ('+response.status+').');
+      converting();
+      return this.rasterToJpeg(await response.blob(),w*scale,h*scale);
+    });
   }
   // Each frame button shows the picture that is on that frame now.
   async frameThumb(img,id,slot,has){

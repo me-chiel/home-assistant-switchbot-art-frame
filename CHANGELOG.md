@@ -1,3 +1,7 @@
+# 0.7.2-beta.1-7in.27 (fork) — 17 December 2026
+
+- **Ask ChatGPT for a picture** (send view, shown when an OpenAI AI Task that can generate images exists, or `openai_entity` in the card config): `ai_task.generate_image` paints a full picture in the frame's orientation with e-ink-friendly instructions; the browser fetches it from Home Assistant, crops it to the frame and hands it to the normal preview and send flow. Same progress indicator and Another version as Describe it to Claude; both share one idea box.
+
 # 0.7.2-beta.1-7in.26 (fork) — 17 December 2026
 
 - Describe it to Claude: a progress indicator while Claude works (animated bar, three steps: Idea sent → Claude draws → Picture ready, elapsed seconds with the usual duration), and a composition hint in the drawing instructions. The model is the Claude AI Task's own setting in Home Assistant (Anthropic integration); use Sonnet or better, and allow enough output tokens (16,000) for a full drawing.
