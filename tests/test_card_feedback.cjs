@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),{test}=require('node:test');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../custom_components/switchbot_frame_control/frontend/frame-upload-card.js'),'utf8');let Card,Browser;
-function fakeEl(){const m=new Map(),e={dataset:{},hidden:false,textContent:'',children:[],attrs:{},set innerHTML(v){e.children=[];m.clear()},appendChild(c){e.children.push(c)},querySelector(s){if(!m.has(s))m.set(s,fakeEl());return m.get(s)},setAttribute(k,v){e.attrs[k]=v},getAttribute(k){return e.attrs[k]??null},scrollTo(o){e.scrolled=o},addEventListener(){},offsetLeft:0,clientWidth:300,scrollLeft:0};return e}
+function fakeEl(){const m=new Map(),e={dataset:{},hidden:false,textContent:'',children:[],attrs:{},set innerHTML(v){e.children=[];m.clear()},appendChild(c){e.children.push(c)},querySelector(s){if(!m.has(s))m.set(s,fakeEl());return m.get(s)},setAttribute(k,v){e.attrs[k]=v},getAttribute(k){return e.attrs[k]??null},scrollTo(o){e.scrolled=o},addEventListener(){},classList:{toggle(){}},offsetLeft:0,clientWidth:300,scrollLeft:0};return e}
 vm.runInNewContext(source,{document:{createElement:fakeEl},HTMLElement:class{},customElements:{get(){},define(n,c){if(n==='frame-upload-card')Card=c;else Browser=c}},window:{customCards:[]},atob,console,URL:{createObjectURL:()=>'blob:preview',revokeObjectURL(){}}});
 function el(){const attrs={};return {textContent:'',hidden:false,dataset:{},style:{},setAttribute(k,v){attrs[k]=v},removeAttribute(k){delete attrs[k]},getAttribute(k){return attrs[k]??null}}}
 function state(stage='complete',id='new',error=null,stamp='2026-01-01T00:00:01Z'){return {state:'ready',last_updated:stamp,attributes:{error,library_transaction:id?{stage,operation_id:id,new_index:21,delivery:{phase:'waiting_storage'}}:{}}}}
@@ -53,8 +53,8 @@ function browserSetup(attrs){const b=Object.create(Browser.prototype),root=fakeE
 test('picture browser opens on the slot the frame shows and only fetches stored renderings',async()=>{const b=browserSetup({stored_slots:[4084,4085,4090,4093],preview_slots:[4084,4085,4090],showing_slot:4090});b.update();await tick();await tick();
  assert.equal(b.index,2);assert.equal(b.q('.count').textContent,'3 / 4');assert.equal(b.q('.choose').disabled,true);assert.equal(b.q('.choose').textContent,'On the frame now');
  assert.deepEqual([...b.urls].sort(),['/api/switchbot_frame_control/showing/a/4084','/api/switchbot_frame_control/showing/a/4085','/api/switchbot_frame_control/showing/a/4090']);
- b.go(3);assert.equal(b.q('.count').textContent,'4 / 4');assert.equal(b.q('.choose').disabled,false);b.go(4);assert.equal(b.index,0);
- b.update();assert.equal(b.index,0,'a state update keeps the swiped position')});
+ b.go(3);assert.equal(b.q('.count').textContent,'4 / 4');assert.equal(b.q('.choose').disabled,false);b.go(4);assert.equal(b.index,3,'the swipe list does not wrap');
+ b.update();assert.equal(b.index,3,'a state update keeps the swiped position')});
 test('picture browser shows the chosen picture on the frame and reports errors',async()=>{const b=browserSetup({stored_slots:[4084,4085],preview_slots:[],showing_slot:4084});b.update();b.go(1);const calls=[];b._hass.callService=async(...a)=>{calls.push(a)};await b.choose();
  assert.equal(JSON.stringify(calls[0]),JSON.stringify(['switchbot_frame_control','select_image',{frame_id:'a',index:4085}]));assert.match(b.q('.msg').textContent,/refreshing/);
  b._hass.callService=async()=>{throw {message:'Frame did not confirm selection'}};await b.choose();assert.equal(b.q('.msg').dataset.error,'true');assert.equal(b.q('.choose').disabled,false)});

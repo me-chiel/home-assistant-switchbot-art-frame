@@ -1,3 +1,7 @@
+# 0.7.2-beta.1-7in.20 (fork) — 17 December 2026
+
+- Picture browser redesigned (layout A): the picture in the middle with the previous and next pictures as small thumbnails at either side (tap one to bring it to the middle), the frame's name and battery level in the header, position dots (a counter for more than 15 pictures) and one large **Show on frame** button. The list no longer wraps around.
+
 # 0.7.2-beta.1-7in.19 (fork) — 17 December 2026
 
 - Picture browser on iPhone/iPad: previews appeared only after the first swipe, because WebKit postponed loading of undisplayed images. Pictures waiting to load are now transparent instead of `display:none`, and already-complete pictures are detected.

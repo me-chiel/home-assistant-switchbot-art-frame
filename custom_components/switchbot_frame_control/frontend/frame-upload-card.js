@@ -701,33 +701,40 @@ class FrameBrowserCard extends HTMLElement{
   build(){
     this.shadowRoot.innerHTML=`<style>
 :host{display:block}ha-card{overflow:hidden}
-.head{display:flex;align-items:center;gap:8px;padding:10px 12px 4px;font-weight:500}
-.head .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.count{color:var(--secondary-text-color);font-size:.9em;font-variant-numeric:tabular-nums}
-.track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain}
+.head{display:flex;align-items:center;gap:8px;padding:12px 14px 2px}
+.head .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:1.05em}
+.battery{color:var(--secondary-text-color);font-size:.9em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.track{position:relative;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain}
+.track::before,.track::after{content:"";flex:0 0 23%}
 .track::-webkit-scrollbar{display:none}
-.slide{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;position:relative;display:flex;align-items:center;justify-content:center;height:var(--frame-browser-height,300px);box-sizing:border-box;padding:4px 12px}
-.slide img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25);-webkit-user-drag:none;user-select:none;opacity:1;transition:opacity .2s}
+/* The centre slide is the picture; its neighbours peek in at either side as small thumbnails. */
+.slide{flex:0 0 54%;scroll-snap-align:center;scroll-snap-stop:always;position:relative;display:flex;align-items:center;justify-content:center;height:var(--frame-browser-height,260px);box-sizing:border-box;padding:8px 4px;cursor:pointer}
+.slide img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.35);-webkit-user-drag:none;user-select:none;transition:transform .25s,opacity .25s}
+.slide:not(.active) img,.slide:not(.active) .empty{transform:scale(.38);opacity:.55}
+.slide.before img,.slide.before .empty{transform-origin:right center}
+.slide.after img,.slide.after .empty{transform-origin:left center}
 /* Not display:none: iOS Safari may postpone loading (and onload) of undisplayed images until the page scrolls. */
 .slide img[hidden]{display:block;opacity:0;position:absolute;width:1px;height:1px;pointer-events:none}
-.empty{color:var(--secondary-text-color);text-align:center;font-size:.9em;padding:0 16px}.empty[hidden]{display:none}
-.tag{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--primary-color);color:var(--text-primary-color,#fff);font-size:.75em;padding:2px 8px;border-radius:10px;white-space:nowrap}
-.tag[hidden]{display:none}
-.bar{display:flex;align-items:center;gap:10px;padding:8px 12px 14px}
-.bar button{font:inherit;border:none;border-radius:24px;cursor:pointer;height:48px;touch-action:manipulation}
-.arrow{width:56px;background:var(--secondary-background-color);color:var(--primary-text-color);font-size:1.8em;line-height:1}
-.choose{flex:1;background:var(--primary-color);color:var(--text-primary-color,#fff);font-weight:500;font-size:1.05em}
-.bar button:disabled{opacity:.45;cursor:default}
-.msg{padding:0 12px 10px;font-size:.85em;color:var(--secondary-text-color)}.msg[data-error="true"]{color:var(--error-color)}.msg:empty{display:none}
-</style><ha-card><div class="head"><span class="name"></span><span class="count"></span></div>
+.empty{color:var(--secondary-text-color);text-align:center;font-size:.85em;padding:12px;border:1.5px dashed var(--divider-color,#555);border-radius:6px;transition:transform .25s,opacity .25s}.empty[hidden]{display:none}
+.tag{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:var(--primary-color);color:var(--text-primary-color,#fff);font-size:.72em;font-weight:600;padding:3px 9px;border-radius:10px;white-space:nowrap;z-index:1}
+.tag[hidden],.slide:not(.active) .tag{display:none}
+.dots{display:flex;gap:6px;justify-content:center;align-items:center;min-height:14px;padding:2px 12px}
+.dot{width:6px;height:6px;border-radius:3px;background:var(--divider-color,#555);transition:width .2s}.dot.on{width:16px;background:var(--primary-color)}
+.count{color:var(--secondary-text-color);font-size:.8em;font-variant-numeric:tabular-nums}.count[hidden]{display:none}
+.bar{padding:8px 14px 14px}
+.choose{font:inherit;width:100%;height:48px;border:none;border-radius:24px;cursor:pointer;touch-action:manipulation;background:var(--primary-color);color:var(--text-primary-color,#fff);font-weight:600;font-size:1.05em}
+.choose:disabled{opacity:.45;cursor:default}
+.msg{padding:0 14px 12px;font-size:.85em;color:var(--secondary-text-color);text-align:center}.msg[data-error="true"]{color:var(--error-color)}.msg:empty{display:none}
+</style><ha-card><div class="head"><span class="name"></span><span class="battery"></span></div>
 <div class="track" role="listbox" aria-label="Stored pictures"></div>
-<div class="bar"><button class="arrow prev" aria-label="Previous picture">‹</button><button class="choose">Show on frame</button><button class="arrow next" aria-label="Next picture">›</button></div>
+<div class="dots" aria-hidden="true"></div><div class="dots"><span class="count"></span></div>
+<div class="bar"><button class="choose">Show on frame</button></div>
 <div class="msg" aria-live="polite"></div></ha-card>`;
     if(this.config?.height)this.style.setProperty('--frame-browser-height',this.config.height);
     const track=this.q('.track');
     track.addEventListener('scroll',()=>{clearTimeout(this.scrollTimer);this.scrollTimer=setTimeout(()=>this.settle(),60)},{passive:true});
-    this.q('.prev').addEventListener('click',()=>this.go(this.index-1));
-    this.q('.next').addEventListener('click',()=>this.go(this.index+1));
+    // Tap a side thumbnail to bring it to the middle.
+    track.addEventListener('click',e=>{const s=e.target.closest?.('.slide');const i=s?[...track.children].indexOf(s):-1;if(i>=0&&i!==this.index)this.go(i)});
     this.q('.choose').addEventListener('click',()=>this.choose());
     this.slotsKey=null;
   }
@@ -754,17 +761,17 @@ class FrameBrowserCard extends HTMLElement{
   }
   go(i,smooth=true){
     if(!this.slots.length){this.refresh();return}
-    i=(i+this.slots.length)%this.slots.length;this.index=i;
+    i=Math.max(0,Math.min(this.slots.length-1,i));this.index=i;
     const track=this.q('.track'),slide=track.children[i];
-    if(slide)track.scrollTo({left:slide.offsetLeft,behavior:smooth?'smooth':'auto'});
+    if(slide)track.scrollTo({left:slide.offsetLeft-(track.clientWidth-slide.clientWidth)/2,behavior:smooth?'smooth':'auto'});
     this.loadAround();this.refresh();
   }
   settle(){
-    const track=this.q('.track');if(!track.clientWidth)return;
-    const i=Math.round(track.scrollLeft/track.clientWidth);
+    const track=this.q('.track'),w=track.children[0]?.clientWidth;if(!w)return;
+    const i=Math.round(track.scrollLeft/w);
     if(i!==this.index&&i>=0&&i<this.slots.length){this.index=i;this.message='';this.loadAround();this.refresh()}
   }
-  loadAround(){for(const d of [0,1,-1,2])this.load((this.index+d+this.slots.length)%this.slots.length)}
+  loadAround(){for(const d of [0,1,-1,2,-2]){const i=this.index+d;if(i>=0&&i<this.slots.length)this.load(i)}}
   slideFor(slot){return [...this.q('.track').children].find(s=>Number(s.dataset.slot)===slot)}
   paint(slot){
     const slide=this.slideFor(slot),url=this.loaded.get(slot);if(!slide||!url)return;
@@ -801,11 +808,20 @@ class FrameBrowserCard extends HTMLElement{
     }
   }
   refresh(){
-    const n=this.slots.length,slot=this.slots[this.index],on=slot!==undefined&&slot===this.showing;
-    this.q('.count').textContent=n?`${this.index+1} / ${n}`:'';
-    [...this.q('.track').children].forEach(s=>{const t=s.querySelector('.tag');if(t)t.hidden=Number(s.dataset.slot)!==this.showing});
+    const n=this.slots.length,slot=this.slots[this.index],on=slot!==undefined&&slot===this.showing,a=this.sensor()?.attributes||{};
+    this.q('.battery').textContent=a.battery==null?'':`${a.battery_charging?'⚡ ':''}${a.battery}%`;
+    [...this.q('.track').children].forEach((s,k)=>{
+      s.classList?.toggle('active',k===this.index);s.classList?.toggle('before',k<this.index);s.classList?.toggle('after',k>this.index);
+      s.setAttribute?.('aria-selected',String(k===this.index));
+      const t=s.querySelector('.tag');if(t)t.hidden=Number(s.dataset.slot)!==this.showing});
+    // Dots for a short list, a counter for a long one.
+    const dots=this.q('.dots'),count=this.q('.count'),many=n>15;
+    if(dots.dataset.n!==String(n)||dots.dataset.i!==String(this.index)){
+      dots.dataset.n=String(n);dots.dataset.i=String(this.index);
+      dots.innerHTML=many||n<2?'':Array.from({length:n},(_,k)=>`<span class="dot${k===this.index?' on':''}"></span>`).join('');
+    }
+    count.textContent=n?`${this.index+1} / ${n}`:'';count.hidden=!many;
     const c=this.q('.choose');c.disabled=!n||on||!!this.busy;c.textContent=this.busy?'Showing…':on?'On the frame now':'Show on frame';
-    this.q('.prev').disabled=this.q('.next').disabled=n<2;
     const m=this.q('.msg');m.textContent=this.message;m.dataset.error=String(!!this.error);
   }
   async choose(){
