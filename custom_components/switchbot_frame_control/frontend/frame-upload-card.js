@@ -28,7 +28,6 @@ class FrameUploadCard extends HTMLElement {
     this.shadowRoot.querySelector('.bin-toggle').onclick=()=>this.toggleBinReminder();
     this.shadowRoot.querySelector('.gallery-import').onclick=()=>this.importBinArtwork();
     this.shadowRoot.querySelector('.gallery-restore').onclick=()=>this.restoreGallery();
-    this.applyView();
     this.shadowRoot.querySelector('input').onchange=()=>this.loadFile();
     this.shadowRoot.querySelector('#orientation').onchange=()=>{this.rememberLayout();this.refreshPreview();};
     this.shadowRoot.querySelector('.rich-colour').onchange=()=>this.saveColour();
@@ -53,7 +52,9 @@ class FrameUploadCard extends HTMLElement {
     this.shadowRoot.querySelector('.generate').onclick=()=>this.generate();
     for(const mode of ['local','hybrid','wifi'])this.shadowRoot.querySelector('.mode-'+mode).onclick=()=>this.setMode(mode);
     this.shadowRoot.querySelector('.archive').onclick=()=>this.downloadArchive();
-    this.shadowRoot.querySelector('.repair').onclick=()=>this.repair();this.shadowRoot.querySelector('.gallery-save').onclick=()=>this.saveGallery();this.shadowRoot.querySelector('.gallery-refresh').onclick=()=>{this.galleryLoaded=false;this.loadGallery();};this.updateStatus();
+    this.shadowRoot.querySelector('.repair').onclick=()=>this.repair();this.shadowRoot.querySelector('.gallery-save').onclick=()=>this.saveGallery();this.shadowRoot.querySelector('.gallery-refresh').onclick=()=>{this.galleryLoaded=false;this.loadGallery();};
+    // Views last, so their own button actions replace the defaults.
+    this.applyView();this.updateStatus();
   }
   async importBinArtwork(){
     const status=this.shadowRoot.querySelector('.gallery-status');
@@ -350,6 +351,8 @@ class FrameUploadCard extends HTMLElement {
 :host([data-view]) .send{width:100%;height:52px;font-weight:600;font-size:1.05em}
 :host([data-view]) .repair,:host([data-view]) .archive,:host([data-view]) .show-baby,:host([data-view]) .restore-normal,:host([data-view]) .bin-toggle,:host([data-view]) .gallery-section button,:host([data-view]) .flip,:host([data-view]) .override-cancel,:host([data-view]) .replace-cancel{background:transparent;color:var(--primary-color);border:1px solid var(--divider-color)}
 :host([data-view]) .preview{border-radius:10px;max-height:300px}
+.v-confirm{border:1px solid var(--warning-color,#ffa600);border-radius:12px;padding:12px}.v-confirm[hidden]{display:none}
+:host([data-view]) .v-no{background:transparent;color:var(--primary-color);border:1px solid var(--divider-color)}
 :host([data-view]) .colour-label{display:flex;justify-content:space-between;width:100%;min-height:44px;flex-direction:row-reverse}
 :host([data-view]) .colour-label input{display:inline-block;width:22px;height:22px;margin:0;accent-color:var(--primary-color)}
 :host([data-view]) .colour-help,:host([data-view]) .orientation-note,:host([data-view="settings"]) .connection-state{display:none!important}
@@ -386,6 +389,13 @@ class FrameUploadCard extends HTMLElement {
       root.querySelector('.v-mode').onchange=e=>this.setMode(e.target.value);
       const mount=root.querySelector('.mount summary');if(mount)mount.textContent='Mounted upside down';
       root.querySelector('.repair').insertAdjacentHTML('beforebegin','<div class="v-step">Maintenance</div><p style="margin:0;color:var(--secondary-text-color);font-size:.9em">Reconnect only after the frame was reset or paired again in the SwitchBot app.</p>');
+      // Reconnect is rarely needed: ask before doing it, so a stray tap does nothing.
+      const repair=root.querySelector('.repair');
+      repair.insertAdjacentHTML('afterend','<div class="v-confirm" hidden role="alert"><p style="margin:0 0 10px">Reconnect this frame now? Only needed after a reset or new pairing in the SwitchBot app.</p><div style="display:flex;gap:10px"><button class="v-yes" style="flex:1">Yes, reconnect</button><button class="v-no" style="flex:1">No</button></div></div>');
+      const ask=root.querySelector('.v-confirm');
+      repair.onclick=()=>{ask.hidden=false;repair.hidden=true};
+      root.querySelector('.v-no').onclick=()=>{ask.hidden=true;repair.hidden=false};
+      root.querySelector('.v-yes').onclick=()=>{ask.hidden=true;repair.hidden=false;this.repair()};
       root.querySelector('.gallery-section summary').textContent='Gallery';
     }
   }
