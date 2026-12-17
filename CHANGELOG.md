@@ -1,3 +1,8 @@
+# 0.7.2-beta.1-7in.21 (fork) — 17 December 2026
+
+- Upload card `view: send`: a three-step screen — choose a picture (Photo or file, From the gallery; Describe it to Claude shown as "Later"), choose the frame (each frame button shows the picture on that frame now and its battery), check and send. `view: settings`: frame choice, Connection as a dropdown (Bluetooth by default), Rich colours, Mounted upside down, baby picture, bin reminders, Reconnect after reset with an explanation, gallery. Without `view` the card is unchanged.
+- Picture browser: moves to the picture the frame shows whenever that changes (after Show on frame, a send, or a change elsewhere); arrow buttons on computers with a mouse, and the arrow keys.
+
 # 0.7.2-beta.1-7in.20 (fork) — 17 December 2026
 
 - Picture browser redesigned (layout A): the picture in the middle with the previous and next pictures as small thumbnails at either side (tap one to bring it to the middle), the frame's name and battery level in the header, position dots (a counter for more than 15 pictures) and one large **Show on frame** button. The list no longer wraps around.

@@ -15,9 +15,9 @@ class FrameUploadCard extends HTMLElement {
       button[aria-pressed="true"]{outline:3px solid var(--primary-text-color)}button:disabled{opacity:.5;cursor:wait}img{max-width:100%;max-height:240px;object-fit:contain;display:none;margin:12px auto}
       select{padding:10px;font:inherit;color:var(--primary-text-color);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:8px}.layout{display:flex;gap:12px;align-items:center;flex-wrap:wrap}p{line-height:1.5}.status{color:var(--secondary-text-color)}
       .send-progress-wrap{display:flex;align-items:center;gap:10px;margin:18px 0}.send-progress-wrap[hidden]{display:none}.send-progress{height:14px;flex:1;overflow:hidden;border-radius:9px;background:var(--divider-color,#ddd)}.send-progress-fill{height:100%;width:40%;border-radius:inherit;background:var(--primary-color,#03a9f4);animation:frame-progress 1.5s ease-in-out infinite}.send-progress[data-determinate="true"] .send-progress-fill{animation:none;transform:none;transition:width .5s ease}.showing{margin:12px 0;display:flex;flex-direction:column;align-items:center;gap:6px}.showing[hidden]{display:none}.showing-img{display:block;margin:0 auto;max-width:min(100%,360px);max-height:360px;width:auto;height:auto;object-fit:contain;border:1px solid var(--divider-color);image-rendering:auto}.showing-img[hidden]{display:none}.showing-caption{color:var(--secondary-text-color);font-size:.9em;text-align:center}.browse{margin:12px 0}.browse[hidden]{display:none}.browse-label{margin-right:4px}.browse-state{margin:4px 0 0;color:var(--secondary-text-color);font-size:.9em}.browse-state:empty{display:none}.browse-state[data-error="true"]{color:var(--error-color,#b3261e)}.colour-row{margin:12px 0}.colour-row[hidden]{display:none}.colour-label{display:inline-flex;gap:8px;align-items:center;cursor:pointer}.colour-help{margin:4px 0 0;color:var(--secondary-text-color);font-size:.9em}.colour-help[data-error="true"]{color:var(--error-color,#b3261e)}.send-progress-wrap{flex-wrap:wrap}.send-pct{flex-basis:100%;order:3;font-size:.9em;font-variant-numeric:tabular-nums;color:var(--secondary-text-color)}.send-pct:empty{display:none}.send-progress[data-complete="true"] .send-progress-fill{width:100%;animation:none;background:var(--success-color,#238636)}.send-check{color:var(--success-color,#238636);font-size:22px}.progress-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.send-error,.cleanup-error,.result,.status{color:var(--error-color,#b3261e)}.send-error:empty,.cleanup-error:empty,.result:empty,.status:empty{display:none}@keyframes frame-progress{from{transform:translateX(-110%)}to{transform:translateX(350%)}}@media(prefers-reduced-motion:reduce){.send-progress:not([data-complete="true"]) .send-progress-fill{animation:none;transform:translateX(75%)}}
-      </style><div class="body"><label for="frame">Destination frame</label><select id="frame" aria-label="Destination frame" disabled><option>Loading frames…</option></select><p class="frame-result" role="status" aria-live="polite"></p><p class="connection-state" role="status"></p><figure class="showing" hidden><img class="showing-img" alt="" hidden><figcaption class="showing-caption"></figcaption></figure><div class="layout"><button class="mode-local">Bluetooth only</button><button class="mode-hybrid">Prefer Bluetooth</button><button class="mode-wifi">Wi-Fi only</button></div><p class="connection-note"></p><p class="notification-state"></p><div class="notification-controls" hidden><button class="show-baby">Show baby asleep picture</button> <button class="restore-normal">Restore normal slideshow</button></div><div class="browse" hidden><span class="browse-label">Stored pictures:</span> <button class="prev-art" aria-label="Show previous stored picture">◀ Previous</button> <button class="next-art" aria-label="Show next stored picture">Next ▶</button><p class="browse-state" role="status" aria-live="polite"></p></div><p>Choose a picture. Large images are automatically resized and converted to JPEG for the chosen frame orientation. Picture delivery uses the connection mode shown above. Wi-Fi mode uses SwitchBot’s cloud.</p>
-      <label for="description">Describe a new picture</label><textarea id="description" maxlength="2048" placeholder="A cosy woodland cottage beneath a starry sky" aria-label="Picture description"></textarea><button class="generate">Generate picture</button><p class="generation" role="status" aria-live="polite"></p><p>Or upload a picture:</p><input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose artwork">
-      <div class="layout"><label for="orientation">Frame orientation</label><select id="orientation" aria-label="Frame orientation"><option value="landscape">Landscape — horizontal</option><option value="portrait">Portrait — vertical</option></select></div><div class="colour-row" hidden><label class="colour-label"><input type="checkbox" class="rich-colour" role="switch" aria-describedby="colour-help"> Rich colours</label><p id="colour-help" class="colour-help">Brighter, more saturated colours using the SwitchBot app’s colour processing. Preparing takes a few seconds longer. Applies to the next picture you send.</p></div><details><summary>Advanced: frame mounting calibration</summary><p>Saved for this frame, not a photo edit. Changes affect transport only; the preview stays in photo orientation.</p><button class="flip" aria-pressed="false">Mounting correction: 180°</button></details><p class="orientation-note">Choose how the frame is standing. The preview shows the photo centre crop before hardware mounting correction.</p><img alt="Selected artwork preview"><button class="send" disabled>Send to frame</button>
+      </style><div class="body"><label for="frame" class="frame-label">Destination frame</label><select id="frame" aria-label="Destination frame" disabled><option>Loading frames…</option></select><p class="frame-result" role="status" aria-live="polite"></p><p class="connection-state" role="status"></p><figure class="showing" hidden><img class="showing-img" alt="" hidden><figcaption class="showing-caption"></figcaption></figure><div class="layout modes"><button class="mode-local">Bluetooth only</button><button class="mode-hybrid">Prefer Bluetooth</button><button class="mode-wifi">Wi-Fi only</button></div><p class="connection-note"></p><p class="notification-state"></p><div class="notification-controls" hidden><button class="show-baby">Show baby asleep picture</button> <button class="restore-normal">Restore normal slideshow</button></div><div class="browse" hidden><span class="browse-label">Stored pictures:</span> <button class="prev-art" aria-label="Show previous stored picture">◀ Previous</button> <button class="next-art" aria-label="Show next stored picture">Next ▶</button><p class="browse-state" role="status" aria-live="polite"></p></div><p class="intro">Choose a picture. Large images are automatically resized and converted to JPEG for the chosen frame orientation. Picture delivery uses the connection mode shown above. Wi-Fi mode uses SwitchBot’s cloud.</p>
+      <label for="description" class="describe">Describe a new picture</label><textarea id="description" maxlength="2048" placeholder="A cosy woodland cottage beneath a starry sky" aria-label="Picture description"></textarea><button class="generate">Generate picture</button><p class="generation" role="status" aria-live="polite"></p><p class="or-upload">Or upload a picture:</p><input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose artwork">
+      <div class="layout orient"><label for="orientation">Frame orientation</label><select id="orientation" aria-label="Frame orientation"><option value="landscape">Landscape — horizontal</option><option value="portrait">Portrait — vertical</option></select></div><div class="colour-row" hidden><label class="colour-label"><input type="checkbox" class="rich-colour" role="switch" aria-describedby="colour-help"> Rich colours</label><p id="colour-help" class="colour-help">Brighter, more saturated colours using the SwitchBot app’s colour processing. Preparing takes a few seconds longer. Applies to the next picture you send.</p></div><details class="mount"><summary>Advanced: frame mounting calibration</summary><p>Saved for this frame, not a photo edit. Changes affect transport only; the preview stays in photo orientation.</p><button class="flip" aria-pressed="false">Mounting correction: 180°</button></details><p class="orientation-note">Choose how the frame is standing. The preview shows the photo centre crop before hardware mounting correction.</p><img class="preview" alt="Selected artwork preview"><button class="send" disabled>Send to frame</button>
       <div class="override-confirm" hidden role="alert"><p>The baby sleep picture is active. Replace it with this picture? The automation resumes when the waterfall switch changes again or you press Show baby asleep picture.</p><button class="override-cancel">Cancel</button> <button class="override-send">Send anyway</button></div>
       <div class="replace-confirm" hidden role="alert"><p class="replace-details"></p><button class="replace-cancel">Keep existing pictures</button> <button class="replace-send">Replace oldest and send</button></div><p role="status" aria-live="polite" class="result"></p><p class="status"></p><button class="repair">Reconnect after reset</button> <button class="archive" hidden>Download last replaced picture</button><p class="repair-result" role="status" aria-live="polite"></p><p class="backup-download" hidden><a class="save-backup">Save backup JPEG</a></p><section class="bin-controls" hidden><h3>Bin-day reminders</h3><button class="bin-toggle" aria-pressed="false">Enable bin reminders</button><p class="bin-status" role="status" aria-live="polite"></p></section><details class="gallery-section"><summary>Home Assistant artwork gallery — expand</summary><p>Saved privately in Home Assistant. Choose artwork below, then press Send to frame. Automations can use each artwork ID.</p><label for="gallery-name">Artwork name</label><input id="gallery-name" type="text" maxlength="100" placeholder="Give this picture a name"><button class="gallery-save">Save current picture to gallery</button> <button class="gallery-refresh">Refresh gallery</button><button class="gallery-import">Add bin artwork</button><p class="gallery-status" role="status" aria-live="polite"></p><div class="gallery-items" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px"></div><p class="gallery-undo" hidden><button class="gallery-restore">Undo last deletion</button></p></details></div></ha-card>`;
     this.shadowRoot.querySelector('.result').insertAdjacentHTML('beforebegin','<div class="send-progress-wrap" hidden><div class="send-progress" role="progressbar" aria-label="Image delivery" aria-valuemin="0" aria-valuemax="100"><div class="send-progress-fill"></div></div><span class="send-pct" aria-hidden="true"></span><span class="send-check" aria-hidden="true" hidden>✓</span><span class="progress-sr" role="status" aria-live="polite"></span></div><p class="send-error" role="alert"></p>');
@@ -28,6 +28,7 @@ class FrameUploadCard extends HTMLElement {
     this.shadowRoot.querySelector('.bin-toggle').onclick=()=>this.toggleBinReminder();
     this.shadowRoot.querySelector('.gallery-import').onclick=()=>this.importBinArtwork();
     this.shadowRoot.querySelector('.gallery-restore').onclick=()=>this.restoreGallery();
+    this.applyView();
     this.shadowRoot.querySelector('input').onchange=()=>this.loadFile();
     this.shadowRoot.querySelector('#orientation').onchange=()=>{this.rememberLayout();this.refreshPreview();};
     this.shadowRoot.querySelector('.rich-colour').onchange=()=>this.saveColour();
@@ -331,6 +332,97 @@ class FrameUploadCard extends HTMLElement {
     }catch(error){this.framesFailed=true;status.textContent=error.body?.error||error.message||'Could not load frames. Refresh this dashboard to retry.';}
     finally{this.loadingFrames=false;}
   }
+  // Optional dashboard views of this card (config view: send | settings). The full card
+  // stays the default; a view only hides and restyles its parts, so every control keeps
+  // working exactly as before.
+  applyView(){
+    const view=this.config?.view;if(view!=='send'&&view!=='settings')return;
+    this.setAttribute('data-view',view);
+    const root=this.shadowRoot,card=root.querySelector('ha-card');card.removeAttribute('header');
+    const icon=d=>`<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    root.querySelector('style').insertAdjacentHTML('afterend',`<style>
+:host([data-view]) .body{padding:16px;display:flex;flex-direction:column;gap:12px}
+:host([data-view]) .body>*{margin:0}
+:host([data-view]) .frame-label,:host([data-view]) #frame,:host([data-view]) .modes,:host([data-view]) .connection-note,:host([data-view]) .browse,:host([data-view]) .showing,:host([data-view]) .intro,:host([data-view]) .describe,:host([data-view]) #description,:host([data-view]) .generate,:host([data-view]) .generation,:host([data-view]) .or-upload,:host([data-view]) input[type=file],:host([data-view]) .notification-state,:host([data-view]) .frame-result:empty{display:none!important}
+:host([data-view="send"]) .repair,:host([data-view="send"]) .archive,:host([data-view="send"]) .repair-result,:host([data-view="send"]) .bin-controls,:host([data-view="send"]) .mount,:host([data-view="send"]) .notification-controls,:host([data-view="send"]) .connection-state,:host([data-view="send"]) .gallery-save,:host([data-view="send"]) .gallery-import,:host([data-view="send"]) #gallery-name,:host([data-view="send"]) label[for="gallery-name"],:host([data-view="send"]) .gallery-items small{display:none!important}
+:host([data-view="settings"]) .orient,:host([data-view="settings"]) .orientation-note,:host([data-view="settings"]) .preview,:host([data-view="settings"]) .send,:host([data-view="settings"]) .send-progress-wrap,:host([data-view="settings"]) .override-confirm,:host([data-view="settings"]) .replace-confirm,:host([data-view="settings"]) .result,:host([data-view="settings"]) .colour-help{display:none!important}
+:host([data-view]) button{border-radius:24px;min-height:44px;padding:0 18px;touch-action:manipulation}
+:host([data-view]) .send{width:100%;height:52px;font-weight:600;font-size:1.05em}
+:host([data-view]) .repair,:host([data-view]) .archive,:host([data-view]) .show-baby,:host([data-view]) .restore-normal,:host([data-view]) .bin-toggle,:host([data-view]) .gallery-section button,:host([data-view]) .flip,:host([data-view]) .override-cancel,:host([data-view]) .replace-cancel{background:transparent;color:var(--primary-color);border:1px solid var(--divider-color)}
+:host([data-view]) .preview{border-radius:10px;max-height:300px}
+:host([data-view]) .colour-label{display:flex;justify-content:space-between;width:100%;min-height:44px;flex-direction:row-reverse}
+:host([data-view]) .colour-label input{display:inline-block;width:22px;height:22px;margin:0;accent-color:var(--primary-color)}
+:host([data-view]) .colour-help,:host([data-view]) .orientation-note,:host([data-view="settings"]) .connection-state{display:none!important}
+:host([data-view]) .orient{justify-content:space-between}
+:host([data-view]) select{min-height:44px;border-radius:12px}
+:host([data-view]) details{border:1px solid var(--divider-color);border-radius:12px;padding:10px 14px}
+:host([data-view]) summary{cursor:pointer;min-height:24px}
+.v-step{font-weight:600;font-size:1.05em;margin-top:4px}
+.v-src{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:10px 14px!important;border-radius:16px!important;text-align:left;background:var(--secondary-background-color,rgba(127,127,127,.12))!important;color:var(--primary-text-color)!important}
+.v-src b{display:block;font-weight:600}.v-src small{display:block;color:var(--secondary-text-color);margin-top:2px}.v-src>span:nth-child(2){flex:1}
+.v-ic{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(3,169,244,.15);color:var(--primary-color);flex:0 0 auto}
+.v-go{color:var(--secondary-text-color);font-size:1.4em}.v-later{font-size:.75em;font-weight:600;color:var(--secondary-text-color);border:1px solid var(--divider-color);border-radius:8px;padding:2px 7px}
+.v-src:disabled{opacity:.6;cursor:default}
+.v-frames{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.v-frame{display:flex!important;flex-direction:column;align-items:center;gap:6px;padding:10px!important;border-radius:14px!important;background:transparent!important;color:var(--primary-text-color)!important;border:2px solid var(--divider-color)!important;outline:none!important}
+.v-frame[aria-pressed="true"]{border-color:var(--primary-color)!important;background:rgba(3,169,244,.08)!important}
+.v-thumb{width:72px;height:96px;border-radius:6px;object-fit:contain;display:block!important;margin:0!important;background:var(--secondary-background-color,rgba(127,127,127,.12))}
+.v-thumb:not([src]){visibility:hidden}
+.v-frame small{color:var(--secondary-text-color)}
+.v-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;border-bottom:1px solid var(--divider-color)}
+.v-row small{display:block;color:var(--secondary-text-color)}
+</style>`);
+    const body=root.querySelector('.body');
+    const frames='<div class="v-frames" role="group" aria-label="Frame"></div>';
+    if(view==='send'){
+      body.insertAdjacentHTML('afterbegin',`<div class="v-step">1 · Choose a picture</div>
+<button class="v-src v-photo"><span class="v-ic">${icon('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>')}</span><span><b>Photo or file</b><small>From your photos, camera or a folder</small></span><span class="v-go">›</span></button>
+<button class="v-src v-gallery"><span class="v-ic">${icon('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>')}</span><span><b>From the gallery</b><small>Pictures saved in Home Assistant</small></span><span class="v-go">›</span></button>
+<button class="v-src v-claude" disabled><span class="v-ic">${icon('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>')}</span><span><b>Describe it to Claude</b><small>Type an idea and get a picture</small></span><span class="v-later">Later</span></button>
+<div class="v-step">2 · Choose the frame</div>${frames}<div class="v-step">3 · Check and send</div>`);
+      root.querySelector('.v-photo').onclick=()=>root.querySelector('input[type=file]').click();
+      root.querySelector('.v-gallery').onclick=()=>{const g=root.querySelector('.gallery-section');g.open=true;g.scrollIntoView({behavior:'smooth',block:'start'})};
+      root.querySelector('.gallery-section summary').textContent='Gallery';
+      // Picking a gallery picture jumps back up to the frame choice and preview.
+      root.querySelector('.gallery-items').addEventListener('click',()=>setTimeout(()=>root.querySelector('.v-step:nth-of-type(2)')?.scrollIntoView({behavior:'smooth'}),0));
+    }else{
+      body.insertAdjacentHTML('afterbegin',`${frames}
+<div class="v-row"><span>Connection<small>How pictures reach this frame</small></span><select class="v-mode" aria-label="Connection"><option value="local">Bluetooth</option><option value="hybrid">Prefer Bluetooth</option><option value="wifi">Wi-Fi only</option></select></div>`);
+      root.querySelector('.v-mode').onchange=e=>this.setMode(e.target.value);
+      const mount=root.querySelector('.mount summary');if(mount)mount.textContent='Mounted upside down';
+      root.querySelector('.repair').insertAdjacentHTML('beforebegin','<div class="v-step">Maintenance</div><p style="margin:0;color:var(--secondary-text-color);font-size:.9em">Reconnect only after the frame was reset or paired again in the SwitchBot app.</p>');
+      root.querySelector('.gallery-section summary').textContent='Gallery';
+    }
+  }
+  updateView(frame,state){
+    const view=this.config?.view;if(view!=='send'&&view!=='settings')return;
+    const root=this.shadowRoot,box=root.querySelector('.v-frames');
+    if(box&&this.frames){
+      if(box.dataset.ids!==this.frames.map(f=>f.id).join(',')){
+        box.dataset.ids=this.frames.map(f=>f.id).join(',');box.replaceChildren();
+        for(const f of this.frames){
+          const b=document.createElement('button');b.className='v-frame';b.dataset.id=f.id;
+          b.innerHTML='<img class="v-thumb" alt=""><span></span><small></small>';b.querySelector('span').textContent=f.name;
+          b.onclick=()=>{const select=root.querySelector('#frame');select.value=f.id;select.onchange?.()};box.append(b);
+        }
+      }
+      for(const b of box.children){
+        const f=this.frames.find(x=>x.id===b.dataset.id),st=this._hass?.states?.[f?.status_entity]?.attributes||{};
+        b.setAttribute('aria-pressed',String(b.dataset.id===this.selectedFrame));
+        b.querySelector('small').textContent=Number.isInteger(st.battery)?`${st.battery_charging?'⚡ ':''}${st.battery}%`:'';
+        this.frameThumb(b.querySelector('img'),f?.id,st.showing_slot,(st.preview_slots||[]).includes(st.showing_slot));
+      }
+    }
+    const mode=root.querySelector('.v-mode');if(mode&&document.activeElement!==this)mode.value=state?.attributes?.connection_mode||'local';
+  }
+  // Each frame button shows the picture that is on that frame now.
+  async frameThumb(img,id,slot,has){
+    const key=has?`${id}/${slot}`:'';if(img.dataset.key===key)return;img.dataset.key=key;
+    if(!has){img.removeAttribute('src');return}
+    const path=`/api/switchbot_frame_control/showing/${id}/${slot}`;
+    try{const r=this._hass.callWS?await this._hass.callWS({type:'auth/sign_path',path,expires:86400}):null;
+      if(img.dataset.key===key)img.setAttribute('src',r?.path||path)}catch(e){img.removeAttribute('src')}
+  }
   async setMode(mode){
     const action=this.beginFrameAction(this.selectedFrame,'Change connection mode');
     const status=this.shadowRoot.querySelector('.frame-result');this.setFrameControlsBusy(true);
@@ -389,6 +481,7 @@ class FrameUploadCard extends HTMLElement {
     const historical=state?.attributes?.error&&!action?.backendError;
     this.shadowRoot.querySelector('.previous-operation').hidden=!historical;
     this.shadowRoot.querySelector('.previous-operation-details').textContent=historical?`Previous operation. State last updated: ${state.last_updated||'timestamp unavailable'} (not a confirmed failure time). ${state.attributes.last_action||'Action not recorded'}. ${state.attributes.error}`:'';
+    this.updateView(frame,state);
   }
   failureIdentity(state){
     return JSON.stringify([state?.state,state?.attributes?.error]);
@@ -718,6 +811,11 @@ class FrameBrowserCard extends HTMLElement{
 .empty{color:var(--secondary-text-color);text-align:center;font-size:.85em;padding:12px;border:1.5px dashed var(--divider-color,#555);border-radius:6px;transition:transform .25s,opacity .25s}.empty[hidden]{display:none}
 .tag{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:var(--primary-color);color:var(--text-primary-color,#fff);font-size:.72em;font-weight:600;padding:3px 9px;border-radius:10px;white-space:nowrap;z-index:1}
 .tag[hidden],.slide:not(.active) .tag{display:none}
+.stage{position:relative}
+/* Arrows for a mouse; touch screens swipe. */
+.nav{display:none;position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:22px;border:none;cursor:pointer;font:inherit;font-size:1.6em;line-height:1;background:var(--card-background-color,#fff);color:var(--primary-text-color);box-shadow:0 1px 6px rgba(0,0,0,.35);z-index:2}
+.nav.prev{left:8px}.nav.next{right:8px}.nav:disabled{opacity:0;pointer-events:none}
+@media (hover:hover) and (pointer:fine){.nav{display:block}}
 .dots{display:flex;gap:6px;justify-content:center;align-items:center;min-height:14px;padding:2px 12px}
 .dot{width:6px;height:6px;border-radius:3px;background:var(--divider-color,#555);transition:width .2s}.dot.on{width:16px;background:var(--primary-color)}
 .count{color:var(--secondary-text-color);font-size:.8em;font-variant-numeric:tabular-nums}.count[hidden]{display:none}
@@ -726,7 +824,7 @@ class FrameBrowserCard extends HTMLElement{
 .choose:disabled{opacity:.45;cursor:default}
 .msg{padding:0 14px 12px;font-size:.85em;color:var(--secondary-text-color);text-align:center}.msg[data-error="true"]{color:var(--error-color)}.msg:empty{display:none}
 </style><ha-card><div class="head"><span class="name"></span><span class="battery"></span></div>
-<div class="track" role="listbox" aria-label="Stored pictures"></div>
+<div class="stage"><div class="track" role="listbox" aria-label="Stored pictures"></div><button class="nav prev" aria-label="Previous picture">‹</button><button class="nav next" aria-label="Next picture">›</button></div>
 <div class="dots" aria-hidden="true"></div><div class="dots"><span class="count"></span></div>
 <div class="bar"><button class="choose">Show on frame</button></div>
 <div class="msg" aria-live="polite"></div></ha-card>`;
@@ -736,6 +834,11 @@ class FrameBrowserCard extends HTMLElement{
     // Tap a side thumbnail to bring it to the middle.
     track.addEventListener('click',e=>{const s=e.target.closest?.('.slide');const i=s?[...track.children].indexOf(s):-1;if(i>=0&&i!==this.index)this.go(i)});
     this.q('.choose').addEventListener('click',()=>this.choose());
+    this.q('.nav.prev').addEventListener('click',()=>this.go(this.index-1));
+    this.q('.nav.next').addEventListener('click',()=>this.go(this.index+1));
+    // Arrow keys while the card has focus.
+    this.q('ha-card').tabIndex=0;
+    this.q('ha-card').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();this.go(this.index-1)}else if(e.key==='ArrowRight'){e.preventDefault();this.go(this.index+1)}});
     this.slotsKey=null;
   }
   update(){
@@ -746,7 +849,10 @@ class FrameBrowserCard extends HTMLElement{
     if(key!==this.slotsKey){
       const keep=this.slots[this.index],first=this.slotsKey===null;this.slotsKey=key;this.renderSlides();
       const start=first||!this.slots.includes(keep)?Math.max(0,this.slots.indexOf(this.showing)):this.slots.indexOf(keep);
-      this.go(start,false);
+      this.go(start,false);this.followed=this.showing;
+    }else if(this.showing!==this.followed){
+      // The frame shows another picture (sent, chosen here or elsewhere): make it the active one.
+      this.followed=this.showing;const i=this.slots.indexOf(this.showing);if(i>=0)this.go(i);
     }
     this.refresh();
   }
@@ -821,6 +927,7 @@ class FrameBrowserCard extends HTMLElement{
       dots.innerHTML=many||n<2?'':Array.from({length:n},(_,k)=>`<span class="dot${k===this.index?' on':''}"></span>`).join('');
     }
     count.textContent=n?`${this.index+1} / ${n}`:'';count.hidden=!many;
+    this.q('.nav.prev').disabled=this.index<=0;this.q('.nav.next').disabled=this.index>=n-1;
     const c=this.q('.choose');c.disabled=!n||on||!!this.busy;c.textContent=this.busy?'Showing…':on?'On the frame now':'Show on frame';
     const m=this.q('.msg');m.textContent=this.message;m.dataset.error=String(!!this.error);
   }
