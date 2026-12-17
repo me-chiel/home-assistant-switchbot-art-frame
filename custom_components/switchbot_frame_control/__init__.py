@@ -233,6 +233,7 @@ class Manager:
              'baby_picture_stored':bool(self.data['baby_indices']),
              'baby_notification_active':self.desired(),
              'manual_baby_active':bool(self.data.get('manual_baby')),
+             'wall_part':dict(self.wall_part) if getattr(self,'wall_part',None) else None,
              'waterfall_on':self.waterfall_on(),
              'connection_mode':self.connection_mode(),'frame_model':self.config.get('model','frame2'),
              'cloud_connection':self.connection_mode()!='local','control_transport':self.last_transport or self.connection_mode(),
@@ -1119,6 +1120,60 @@ class ArchiveView(HomeAssistantView):
             return web.json_response({'image':base64.b64encode(content).decode(),'filename':manager.frame_id+'-replaced-picture.jpg'})
         except (FrameError,OSError,ValueError):return web.json_response({'error':'Could not read the replaced-picture backup'},status=400)
 
+class WallView(HomeAssistantView):
+    """A wall scene: every frame's part arrives at once; Home Assistant sends them one after another.
+
+    The work runs as Home Assistant's own background task, so the phone or browser that started it
+    may close the dashboard straight away. Each frame reports its part in its 'wall_part' attribute.
+    """
+    url='/api/'+DOMAIN+'/wall';name='api:'+DOMAIN+':wall';requires_auth=True
+    def __init__(self,registry):self.registry=registry;self.task=None
+    @staticmethod
+    def check_layout(layout):
+        if not isinstance(layout,dict) or set(layout)!={'orientation','flipped'} or layout.get('orientation') not in ('portrait','landscape') or type(layout.get('flipped')) is not bool:
+            raise FrameError('Reload this dashboard to use the saved frame layout before sending; nothing was sent')
+        return layout
+    async def post(self,request):
+        user=request.get('hass_user')
+        if not user or not user.is_admin:return web.json_response({'error':'Administrator access required'},status=403)
+        if self.task and not self.task.done():return web.json_response({'error':'A wall scene is still being sent; wait until it has finished'},status=409)
+        if request.content_length and request.content_length>4*(MAX_FILE*4//3+2048):
+            return web.json_response({'error':'The wall scene is too large'},status=413)
+        try:
+            value=await request.json()
+            parts=value.get('parts') if isinstance(value,dict) else None
+            if not isinstance(parts,list) or not 1<=len(parts)<=4:raise FrameError('A wall scene needs one to four frames')
+            items=[];seen=set()
+            for part in parts:
+                if not isinstance(part,dict):raise FrameError('Invalid wall scene')
+                manager=self.registry.select(part.get('frame_id'))
+                if manager.frame_id in seen:raise FrameError('Each frame can appear only once in a wall scene')
+                seen.add(manager.frame_id)
+                encoded=part.get('image','')
+                if not isinstance(encoded,str) or len(encoded)>MAX_FILE*4//3+4:raise FrameError('Each part must be smaller than 8 MB')
+                items.append((manager,base64.b64decode(encoded,validate=True),self.check_layout(part.get('layout'))))
+        except (FrameError,binascii.Error,ValueError) as error:
+            return web.json_response({'error':str(error) if isinstance(error,FrameError) else 'Invalid wall scene'},status=400)
+        count=len(items)
+        for position,(manager,_raw,_layout) in enumerate(items,1):
+            manager.wall_part={'state':'waiting','position':position,'count':count,'error':None};manager.publish(error=manager.error)
+        async def run():
+            for position,(manager,raw,layout) in enumerate(items,1):
+                manager.wall_part={'state':'sending','position':position,'count':count,'error':None};manager.publish(error=manager.error)
+                try:
+                    await manager.upload(raw,expected_layout=layout)
+                    manager.wall_part={'state':'done','position':position,'count':count,'error':None}
+                except Exception as error:
+                    message=str(error) if isinstance(error,FrameError) else 'Frame upload failed'
+                    if getattr(error,'replacement',None):message='This frame is full. Send its part on its own to choose which picture to replace.'
+                    manager.wall_part={'state':'error','position':position,'count':count,'error':message}
+                    try:await manager.report_failure(error)
+                    except Exception:pass
+                manager.publish(error=manager.error)
+        hass=items[0][0].hass
+        self.task=hass.async_create_background_task(run(),f'{DOMAIN} wall scene')
+        return web.json_response({'accepted':True,'frames':[m.frame_id for m,_r,_l in items]})
+
 class UploadView(HomeAssistantView):
     url='/api/'+DOMAIN+'/upload';name='api:'+DOMAIN+':upload';requires_auth=True
     def __init__(self,registry):self.registry=registry
@@ -1192,7 +1247,7 @@ async def async_setup(hass,config):
     except Exception:
         raise HomeAssistantError('Cannot load private frame controller configuration; check unique frame settings and matching local keys') from None
     registry=FrameRegistry(hass,managers,config.get(DOMAIN,{}).get('default_frame'));hass.data[DOMAIN]=registry
-    hass.http.register_view(FramesView(registry));hass.http.register_view(UploadView(registry))
+    hass.http.register_view(FramesView(registry));hass.http.register_view(UploadView(registry));hass.http.register_view(WallView(registry))
     hass.http.register_view(ArchiveView(registry))
     hass.http.register_view(ShowingView(registry))
     hass.http.register_view(PrepareView(registry))

@@ -92,3 +92,9 @@ test('wall scene: the picture always covers every frame and each crop matches it
  const win={x:12.82,y:0,w:10.82,h:14.43};const c=Card.wallCrop(win,place);assert.ok(c.sx>=0&&c.sx+c.sw<=3000+1e-6&&c.sy>=-1e-6&&c.sy+c.sh<=2000+1e-6);assert.ok(Math.abs(c.sw/c.sh-win.w/win.h)<1e-9)});
 test('wall scene: the AI is told where the gaps between the frames are',()=>{const c=Object.create(Card.prototype);c.config={};c.frames=[{id:'top',name:'Top',panel_size:'7.1'},{id:'bottom',name:'Bottom',panel_size:'7.1'}];c.layouts={top:{orientation:'portrait'},bottom:{orientation:'portrait'}};
  c.wallMode=false;assert.equal(c.wallNote(),'');c.wallMode=true;const note=c.wallNote();assert.match(note,/across 2 separate frames/);assert.match(note,/vertical strip from 46% to 54% across/)});
+test('wall scene progress follows each frame\'s own status',()=>{const c=Object.create(Card.prototype);const list={children:[]};c.shadowRoot={querySelector:q=>q==='.v-wall-status'?list:null};
+ const li=id=>({dataset:{id},textContent:''});list.children=[li('a'),li('b')];c.frames=[{id:'a',name:'Top',status_entity:'sensor.a'},{id:'b',name:'Bottom',status_entity:'sensor.b'}];c.wallJob={frames:['a','b']};
+ c._hass={states:{'sensor.a':{attributes:{wall_part:{state:'sending',position:1,count:2},transfer:{progress:40}}},'sensor.b':{attributes:{wall_part:{state:'waiting',position:2,count:2}}}}};
+ c.updateWallStatus();assert.equal(list.children[0].textContent,'Top: sending 40%');assert.equal(list.children[1].textContent,'Bottom: waiting (2 of 2)');
+ c._hass.states['sensor.a'].attributes={wall_part:{state:'done'}};c._hass.states['sensor.b'].attributes={wall_part:{state:'error',error:'Frame is full'}};c.updateWallStatus();
+ assert.equal(list.children[0].textContent,'Top: sent ✓');assert.equal(list.children[1].textContent,'Bottom: Frame is full');assert.equal(list.children[1].dataset.state,'error')});

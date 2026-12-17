@@ -460,6 +460,7 @@ class FrameUploadCard extends HTMLElement {
       }
     }
     if(this.wallMode&&!this.wall)this.drawWall();
+    this.updateWallStatus();
     const openaiTile=root.querySelector('.v-openai');if(openaiTile)openaiTile.hidden=!this.openaiEntity();
     const mode=root.querySelector('.v-mode');if(mode&&document.activeElement!==this)mode.value=state?.attributes?.connection_mode||'local';
   }
@@ -704,27 +705,54 @@ ${shape} Style: a flat poster illustration for a colour e-ink frame whose screen
     ctx.drawImage(this.wall.img,c.sx,c.sy,c.sw,c.sh,0,0,out.width,out.height);
     const data=out.toDataURL('image/jpeg',0.92);out.width=out.height=0;return data.slice(data.indexOf(',')+1);
   }
-  // Send each frame its own part, one after another, through the card's normal send.
+  // Prepare every frame's part here (same preparation as a normal send), then hand them to
+  // Home Assistant together: it sends them one after another in the background, so this screen,
+  // the app or the phone may be closed as soon as the parts are handed over.
   async sendWall(){
     if(!this.wall||this.wallSending)return;
     const root=this.shadowRoot,button=root.querySelector('.v-send-wall'),list=root.querySelector('.v-wall-status');
     const geo=this.wallGeometry(),place=FrameUploadCard.wallPlacement(geo,this.wall.img.width,this.wall.img.height,this.wall.zoom,this.wall.panX,this.wall.panY);
-    const parts=geo.windows.map(w=>({w,data:this.wallPart(w,place)}));
-    list.replaceChildren(...parts.map(({w})=>{const li=document.createElement('li');li.dataset.id=w.id;li.textContent=`${w.name}: waiting`;return li}));
-    this.wallSending=true;button.disabled=true;
+    list.replaceChildren(...geo.windows.map(w=>{const li=document.createElement('li');li.dataset.id=w.id;li.textContent=`${w.name}: preparing…`;return li}));
+    this.wallSending=true;button.disabled=true;this.wallJob=null;
     const file=root.querySelector('input[type=file]');if(file)file.value='';
+    const original=this.selectedFrame;
     try{
-      for(const {w,data} of parts){
-        const li=list.querySelector(`[data-id="${CSS.escape(w.id)}"]`);li.dataset.state='busy';li.textContent=`${w.name}: sending…`;
-        const select=root.querySelector('#frame');select.value=w.id;this.selectedFrame=w.id;this.restoreLayout();this.restoreColour?.();
+      const parts=[];
+      for(const w of geo.windows){
+        const data=this.wallPart(w,place);
+        root.querySelector('#frame').value=w.id;this.selectedFrame=w.id;this.restoreLayout();this.restoreColour?.();
         this.generatedData=data;this.preparedSource=false;this.sourceURL='data:image/jpeg;base64,'+data;
-        await this.refreshPreview();await this.send();
-        const failed=[root.querySelector('.send-error')?.textContent,root.querySelector('.result')?.textContent].find(t=>t&&t.trim());
-        const asked=!root.querySelector('.override-confirm').hidden||!root.querySelector('.replace-confirm').hidden;
-        if(failed||asked){li.dataset.state='error';li.textContent=`${w.name}: ${failed||'needs your answer in the question below'}`;break}
-        li.dataset.state='done';li.textContent=`${w.name}: sent ✓`;
+        const layout=await this.syncLayout(w.id),prepared=await this.preparePicture();
+        const image=prepared.transport.toDataURL('image/jpeg',0.92).split(',')[1];
+        prepared.transport.width=prepared.transport.height=0;if(prepared.preview)prepared.preview.width=prepared.preview.height=0;
+        parts.push({frame_id:w.id,image,layout});
       }
-    }finally{this.wallSending=false;button.disabled=false}
+      for(const li of list.children)li.textContent=`${li.textContent.split(':')[0]}: handing over…`;
+      await this._hass.callApi('POST','switchbot_frame_control/wall',{parts});
+      this.wallJob={frames:parts.map(p=>p.frame_id),started:Date.now()};
+      for(const li of list.children)li.textContent=`${li.textContent.split(':')[0]}: handed to Home Assistant`;
+      root.querySelector('.v-scene-hint').textContent='Home Assistant is sending the parts one after another. You can close this screen now.';
+      this.updateWallStatus();
+    }catch(error){
+      list.replaceChildren(Object.assign(document.createElement('li'),{textContent:error.body?.error||error.message||'Could not send the wall scene.'}));list.firstChild.dataset.state='error';
+    }finally{
+      this.wallSending=false;button.disabled=false;
+      root.querySelector('#frame').value=original;this.selectedFrame=original;this.restoreLayout();this.restoreColour?.();
+      this.generatedData=null;this.sourceURL=null;
+    }
+  }
+  // Progress comes from each frame's own status (wall_part and the live transfer).
+  updateWallStatus(){
+    const list=this.shadowRoot?.querySelector('.v-wall-status');if(!list||!this.wallJob)return;
+    for(const li of list.children){
+      const f=this.frames?.find(x=>x.id===li.dataset.id),a=this._hass?.states?.[f?.status_entity]?.attributes||{},part=a.wall_part,name=f?.name||li.dataset.id;
+      if(!part){continue}
+      const pct=a.transfer?.progress;
+      li.dataset.state=part.state;
+      li.textContent=part.state==='waiting'?`${name}: waiting (${part.position} of ${part.count})`
+        :part.state==='sending'?`${name}: sending${Number.isInteger(pct)?` ${pct}%`:'…'}`
+        :part.state==='done'?`${name}: sent ✓`:`${name}: ${part.error||'failed'}`;
+    }
   }
   // Each frame button shows the picture that is on that frame now.
   async frameThumb(img,id,slot,has){

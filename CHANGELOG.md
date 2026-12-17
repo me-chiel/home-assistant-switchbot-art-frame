@@ -1,3 +1,7 @@
+# 0.7.2-beta.1-7in.31 (fork) — 18 December 2026
+
+- Wall scene is sent by Home Assistant: the card prepares every frame's part, hands them over together (`POST /api/switchbot_frame_control/wall`, admin only, one scene at a time, 1–4 frames, each part checked before anything is sent), and Home Assistant sends them one after another as its own background task. The phone, app or browser can be closed as soon as the parts are handed over. A failing frame does not stop the others. Each frame reports its part in a `wall_part` attribute (waiting / sending / done / error with the reason); the card shows that progress live.
+
 # 0.7.2-beta.1-7in.30 (fork) — 18 December 2026
 
 - Fix: after sending or selecting a picture, Now showing and the picture browser kept showing the previous picture, because the frame goes on advertising its old slot for a while and the advertisement always won. The newer of the two now wins: Home Assistant's confirmed selection holds until the frame advertises a slot change made after it (for example a change in the SwitchBot app).
