@@ -28,7 +28,7 @@ class FrameUploadCard extends HTMLElement {
     this.shadowRoot.querySelector('.bin-toggle').onclick=()=>this.toggleBinReminder();
     this.shadowRoot.querySelector('.gallery-import').onclick=()=>this.importBinArtwork();
     this.shadowRoot.querySelector('.gallery-restore').onclick=()=>this.restoreGallery();
-    this.shadowRoot.querySelector('input').onchange=()=>this.loadFile();
+    this.shadowRoot.querySelector('input[type=file]').onchange=()=>this.loadFile();
     this.shadowRoot.querySelector('#orientation').onchange=()=>{this.rememberLayout();this.refreshPreview();};
     this.shadowRoot.querySelector('.rich-colour').onchange=()=>this.saveColour();
     this.shadowRoot.querySelector('.prev-art').onclick=()=>this.stepArt('previous');
@@ -149,7 +149,7 @@ class FrameUploadCard extends HTMLElement {
     }catch(error){status.textContent=error.body?.error||error.message||'Could not load the artwork.';}
   }
   async loadFile(){
-    const file=this.shadowRoot.querySelector('input').files[0],result=this.shadowRoot.querySelector('.result'),send=this.shadowRoot.querySelector('.send');
+    const file=this.shadowRoot.querySelector('input[type=file]').files[0],result=this.shadowRoot.querySelector('.result'),send=this.shadowRoot.querySelector('.send');
     this.clearSendFeedback();this.releaseDecodedSource();if(this.previewURL)URL.revokeObjectURL(this.previewURL);
     this.generatedData=null;this.sourceURL=null;this.previewURL=null;this.preparedSource=false;
     send.disabled=true;this.shadowRoot.querySelector('img.preview').style.display='none';
@@ -161,7 +161,7 @@ class FrameUploadCard extends HTMLElement {
     try{
       const response=await this._hass.fetchWithAuth('/api/switchbot_frame_control/prepare?frame_id='+encodeURIComponent(this.targetFrame()),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file});
       const prepared=await response.json();if(!response.ok)throw new Error(prepared.error||'Could not prepare the picture.');
-      if(this.shadowRoot.querySelector('input').files[0]!==file)return;
+      if(this.shadowRoot.querySelector('input[type=file]').files[0]!==file)return;
       this.preparedSource=true;this.preparedBound=prepared.bound;this.sourceURL='data:image/jpeg;base64,'+prepared.image;
       await this.refreshPreview();
     }catch(error){result.textContent=error.message||'Could not prepare the picture in Home Assistant.';}
@@ -314,7 +314,7 @@ class FrameUploadCard extends HTMLElement {
   }
   setFrameControlsBusy(busy){
     for(const element of this.shadowRoot.querySelectorAll('.gallery-items button,.gallery-save,.gallery-refresh'))element.disabled=busy;
-    for(const selector of ['#frame','#orientation','.flip','input','.rich-colour','.prev-art','.next-art','.generate','.repair','.show-baby','.restore-normal','.mode-local','.mode-hybrid','.mode-wifi'])this.shadowRoot.querySelector(selector).disabled=busy;
+    for(const selector of ['#frame','#orientation','.flip','input[type=file]','.rich-colour','.prev-art','.next-art','.generate','.repair','.show-baby','.restore-normal','.mode-local','.mode-hybrid','.mode-wifi'])this.shadowRoot.querySelector(selector).disabled=busy;
   }
   async loadFrames(){
     this.loadingFrames=true;const status=this.shadowRoot.querySelector('.frame-result');
@@ -369,6 +369,7 @@ class FrameUploadCard extends HTMLElement {
 .v-claude-panel{display:flex;flex-direction:column;gap:8px}.v-claude-panel[hidden]{display:none}
 .v-prompt{margin:0!important;min-height:84px!important}.v-prompt-label{font-size:.9em;color:var(--secondary-text-color)}
 .v-draw{height:48px;font-weight:600}
+.v-six{display:flex;gap:10px;align-items:flex-start;cursor:pointer}.v-six[hidden]{display:none}.v-six input{display:inline-block!important;width:22px!important;height:22px;margin:2px 0 0!important;flex:0 0 auto;accent-color:var(--primary-color)}.v-six small{display:block;color:var(--secondary-text-color);font-size:.85em}
 .v-progress{display:flex;flex-direction:column;gap:6px}.v-progress[hidden]{display:none}
 .v-bar{height:10px;border-radius:5px;overflow:hidden;background:var(--divider-color,#3a3d46)}
 .v-bar-fill{height:100%;width:35%;border-radius:inherit;background:var(--primary-color);animation:v-run 1.4s ease-in-out infinite}
@@ -390,8 +391,8 @@ class FrameUploadCard extends HTMLElement {
       body.insertAdjacentHTML('afterbegin',`<div class="v-step">1 · Choose a picture</div>
 <button class="v-src v-photo"><span class="v-ic">${icon('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>')}</span><span><b>Photo or file</b><small>From your photos, camera or a folder</small></span><span class="v-go">›</span></button>
 <button class="v-src v-claude" aria-expanded="false"><span class="v-ic">${icon('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>')}</span><span><b>Describe it to Claude</b><small>Type an idea, Claude draws a simple picture</small></span><span class="v-go">›</span></button>
-<button class="v-src v-openai" aria-expanded="false" hidden><span class="v-ic">${icon('<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>')}</span><span><b>Ask ChatGPT for a picture</b><small>Type an idea, ChatGPT paints a full picture</small></span><span class="v-go">›</span></button>
-<div class="v-claude-panel" hidden><label class="v-prompt-label" for="v-prompt">What should Claude draw?</label><textarea id="v-prompt" class="v-prompt" rows="3" maxlength="600" placeholder="A fox sleeping under the moon, calm night colours"></textarea><button class="v-draw">Draw it</button><div class="v-progress" hidden><div class="v-bar" role="progressbar" aria-label="Claude is drawing"><div class="v-bar-fill"></div></div><div class="v-steps"><span class="v-s" data-s="1">Idea sent</span><span class="v-s v-s2" data-s="2">Claude draws</span><span class="v-s" data-s="3">Picture ready</span></div></div><p class="v-draw-status" role="status" aria-live="polite"></p></div>
+<button class="v-src v-openai" aria-expanded="false" hidden><span class="v-ic">${icon('<path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>')}</span><span><b>Describe it to ChatGPT</b><small>Type an idea, ChatGPT paints a picture</small></span><span class="v-go">›</span></button>
+<div class="v-claude-panel" hidden><label class="v-prompt-label" for="v-prompt">What should Claude draw?</label><textarea id="v-prompt" class="v-prompt" rows="3" maxlength="600" placeholder="A fox sleeping under the moon, calm night colours"></textarea><label class="v-six" hidden><input type="checkbox" class="v-six-box" checked> <span>Only the frame’s 6 colours<small>Flat poster style in black, white, yellow, red, blue and green. Untick for a richer, photo-like picture.</small></span></label><button class="v-draw">Draw it</button><div class="v-progress" hidden><div class="v-bar" role="progressbar" aria-label="Claude is drawing"><div class="v-bar-fill"></div></div><div class="v-steps"><span class="v-s" data-s="1">Idea sent</span><span class="v-s v-s2" data-s="2">Claude draws</span><span class="v-s" data-s="3">Picture ready</span></div></div><p class="v-draw-status" role="status" aria-live="polite"></p></div>
 <div class="v-step">2 · Choose the frame</div>${frames}<div class="v-step">3 · Check and send</div>`);
       root.querySelector('.v-photo').onclick=()=>root.querySelector('input[type=file]').click();
       // One idea panel for both painters; the tile you tap decides who makes the picture.
@@ -401,9 +402,13 @@ class FrameUploadCard extends HTMLElement {
         (mode==='openai'?openai:claude).after(panel);
         root.querySelector('.v-prompt-label').textContent=mode==='openai'?'What should ChatGPT paint?':'What should Claude draw?';
         root.querySelector('.v-s2').textContent=mode==='openai'?'ChatGPT paints':'Claude draws';
+        root.querySelector('.v-six').hidden=mode!=='openai';
         const draw=root.querySelector('.v-draw');if(!draw.disabled)draw.textContent=mode==='openai'?'Paint it':'Draw it';
         root.querySelector('.v-draw-status').textContent='';if(!same)root.querySelector('.v-prompt').focus()};
       claude.onclick=()=>open('claude');openai.onclick=()=>open('openai');
+      // Remember the 6-colour choice on this device.
+      const six=root.querySelector('.v-six-box');try{six.checked=localStorage.getItem('frame-openai-six')!=='false'}catch(e){}
+      six.onchange=()=>{try{localStorage.setItem('frame-openai-six',String(six.checked))}catch(e){}};
       root.querySelector('.v-draw').onclick=()=>this.aiMode==='openai'?this.paintWithOpenAI():this.drawWithClaude();
     }else{
       body.insertAdjacentHTML('afterbegin',`${frames}
@@ -537,10 +542,14 @@ Rules:
     if(this.config?.openai_entity)return this.config.openai_entity;
     return Object.keys(states).find(id=>id.startsWith('ai_task.')&&((states[id].attributes?.supported_features||0)&4)&&/openai|chatgpt|gpt/i.test(id+' '+(states[id].attributes?.friendly_name||'')))||null;
   }
-  static openaiInstructions(idea,portrait){
+  static openaiInstructions(idea,portrait,six=true){
+    const shape=portrait?'Portrait picture, taller than wide (3:4).':'Landscape picture, wider than tall (4:3).';
+    if(!six)return `${idea}
+
+${shape} It will be shown on a colour e-ink photo frame that can only show black, white, red, yellow, blue and green: use bold, saturated colours, strong contrast and clear shapes; avoid fine noise, tiny details, soft pastel gradients and text.`;
     return `${idea}
 
-${portrait?'Portrait picture, taller than wide (3:4).':'Landscape picture, wider than tall (4:3).'} Style: a flat poster illustration for a colour e-ink frame whose screen has exactly six inks. Paint with only these six flat colours and nothing in between: black #000000, white #FFFFFF, yellow #FFFF00, red #C00000, blue #0000FF, green #008F00. Solid areas of colour with crisp edges and bold outlines; no gradients, shading, soft light, texture, noise, tiny details or text.`;
+${shape} Style: a flat poster illustration for a colour e-ink frame whose screen has exactly six inks. Paint with only these six flat colours and nothing in between: black #000000, white #FFFFFF, yellow #FFFF00, red #C00000, blue #0000FF, green #008F00. Solid areas of colour with crisp edges and bold outlines; no gradients, shading, soft light, texture, noise, tiny details or text.`;
   }
   async rasterToJpeg(blob,w,h){
     const url=URL.createObjectURL(blob);
@@ -557,7 +566,7 @@ ${portrait?'Portrait picture, taller than wide (3:4).':'Landscape picture, wider
     return this.runAiPicture('ChatGPT',async(idea,{w,h,scale},converting)=>{
       const entity=this.openaiEntity();
       if(!entity)throw new Error('No OpenAI AI Task that can make images was found. Add the OpenAI integration in Home Assistant first.');
-      const result=await this._hass.callService('ai_task','generate_image',{task_name:'Art frame picture',entity_id:entity,instructions:FrameUploadCard.openaiInstructions(idea,h>w)},undefined,false,true);
+      const result=await this._hass.callService('ai_task','generate_image',{task_name:'Art frame picture',entity_id:entity,instructions:FrameUploadCard.openaiInstructions(idea,h>w,this.shadowRoot.querySelector('.v-six-box')?.checked!==false)},undefined,false,true);
       const url=result?.response?.url;if(!url)throw new Error('ChatGPT did not return a picture. Try again or describe it differently.');
       const response=await this._hass.fetchWithAuth(url);if(!response.ok)throw new Error('The picture could not be fetched from Home Assistant ('+response.status+').');
       converting();
@@ -811,7 +820,7 @@ ${portrait?'Portrait picture, taller than wide (3:4).':'Landscape picture, wider
     try{
       const response=await this._hass.callApi('POST','switchbot_frame_control/generate',{prompt});
       this.generatedData=response.image;this.preparedSource=false;
-      this.shadowRoot.querySelector('input').value='';
+      this.shadowRoot.querySelector('input[type=file]').value='';
       this.sourceURL='data:image/jpeg;base64,'+response.image;await this.refreshPreview();send.disabled=false;
       status.textContent='Your picture is ready. Send it to the frame, or change the description and generate another.';
     }catch(error){status.textContent=error.body?.error||error.body?.message||error.message||'Could not generate the picture.';}
@@ -819,7 +828,7 @@ ${portrait?'Portrait picture, taller than wide (3:4).':'Landscape picture, wider
   }
   async send(confirmed=false,replaceIndex=null){
     if(this.uploadTransport)return;
-    const file=this.shadowRoot.querySelector('input').files[0];
+    const file=this.shadowRoot.querySelector('input[type=file]').files[0];
     if(!file&&!this.generatedData){this.clearSendFeedback();this.shadowRoot.querySelector('.result').textContent='Choose a picture or generate one before sending.';return;}
     const result=this.shadowRoot.querySelector('.result'),button=this.shadowRoot.querySelector('.send');
     this.shadowRoot.querySelector('.replace-confirm').hidden=true;
@@ -831,7 +840,7 @@ ${portrait?'Portrait picture, taller than wide (3:4).':'Landscape picture, wider
     const override=frameState?.attributes?.baby_notification_active===true;
     if(override&&confirmed!==true){this.pendingReplaceIndex=replaceIndex;this.shadowRoot.querySelector('.override-confirm').hidden=false;return;}
     const operation=this.beginSendFeedback(destination,wifi?'wifi':'bluetooth');this.uploadTransport=operation.transport;this.updateStatus();
-    button.disabled=true;this.setFrameControlsBusy(true);this.shadowRoot.querySelector('#orientation').disabled=true;this.shadowRoot.querySelector('.flip').disabled=true;this.shadowRoot.querySelector('input').disabled=true;this.shadowRoot.querySelector('.generate').disabled=true;result.textContent='';
+    button.disabled=true;this.setFrameControlsBusy(true);this.shadowRoot.querySelector('#orientation').disabled=true;this.shadowRoot.querySelector('.flip').disabled=true;this.shadowRoot.querySelector('input[type=file]').disabled=true;this.shadowRoot.querySelector('.generate').disabled=true;result.textContent='';
     try{
       await this.pendingLayoutSave;
       if(this.layoutSaveError)throw new Error(this.layoutSaveError);
@@ -858,7 +867,7 @@ ${portrait?'Portrait picture, taller than wide (3:4).':'Landscape picture, wider
         this.shadowRoot.querySelector('.replace-confirm').hidden=false;
       }
     }
-    finally{operation.submitting=false;this.uploadTransport=null;this.updateStatus();button.disabled=false;this.setFrameControlsBusy(false);this.shadowRoot.querySelector('#orientation').disabled=false;this.shadowRoot.querySelector('.flip').disabled=false;this.shadowRoot.querySelector('input').disabled=false;this.shadowRoot.querySelector('.generate').disabled=false;}
+    finally{operation.submitting=false;this.uploadTransport=null;this.updateStatus();button.disabled=false;this.setFrameControlsBusy(false);this.shadowRoot.querySelector('#orientation').disabled=false;this.shadowRoot.querySelector('.flip').disabled=false;this.shadowRoot.querySelector('input[type=file]').disabled=false;this.shadowRoot.querySelector('.generate').disabled=false;}
   }
   releaseDecodedSource(){
     if(this.decodedSource?.close)this.decodedSource.close();
@@ -871,7 +880,7 @@ ${portrait?'Portrait picture, taller than wide (3:4).':'Landscape picture, wider
     const key=this.sourceURL+'|'+width;
     if(this.decodedSourceKey===key&&this.decodedSource)return this.decodedSource;
     if(this.decodeKey===key&&this.decodePromise)return this.decodePromise;
-    const source=this.sourceURL,file=this.preparedSource?null:this.shadowRoot.querySelector('input').files[0];
+    const source=this.sourceURL,file=this.preparedSource?null:this.shadowRoot.querySelector('input[type=file]').files[0];
     this.decodeKey=key;
     this.decodePromise=(async()=>{
       let image;

@@ -1,3 +1,8 @@
+# 0.7.2-beta.1-7in.28 (fork) — 17 December 2026
+
+- Send view: the ChatGPT option is its own menu choice, **Describe it to ChatGPT**, with a tick box **Only the frame's 6 colours** (on by default, remembered on the device): ticked asks for a flat poster in black, white, yellow, red, blue and green; unticked for a richer, photo-like picture with e-ink-friendly contrast.
+- The card finds its file input by type (`input[type=file]`), not as the first input, so extra fields in a view cannot be mistaken for the picture.
+
 # 0.7.2-beta.1-7in.27 (fork) — 17 December 2026
 
 - **Ask ChatGPT for a picture** (send view, shown when an OpenAI AI Task that can generate images exists, or `openai_entity` in the card config): `ai_task.generate_image` paints a flat poster picture in the frame's orientation, asked to use only the panel's six ink colours (black, white, yellow, red, blue, green); the browser fetches it from Home Assistant, crops it to the frame and hands it to the normal preview and send flow. Same progress indicator and Another version as Describe it to Claude; both share one idea box.
