@@ -540,7 +540,7 @@ Rules:
   static openaiInstructions(idea,portrait){
     return `${idea}
 
-${portrait?'Portrait picture, taller than wide (3:4).':'Landscape picture, wider than tall (4:3).'} It will be shown on a colour e-ink photo frame that can only show black, white, red, yellow, blue and green: use bold, saturated colours, strong contrast and clear shapes; avoid fine noise, tiny details, soft pastel gradients and text.`;
+${portrait?'Portrait picture, taller than wide (3:4).':'Landscape picture, wider than tall (4:3).'} Style: a flat poster illustration for a colour e-ink frame whose screen has exactly six inks. Paint with only these six flat colours and nothing in between: black #000000, white #FFFFFF, yellow #FFFF00, red #C00000, blue #0000FF, green #008F00. Solid areas of colour with crisp edges and bold outlines; no gradients, shading, soft light, texture, noise, tiny details or text.`;
   }
   async rasterToJpeg(blob,w,h){
     const url=URL.createObjectURL(blob);
