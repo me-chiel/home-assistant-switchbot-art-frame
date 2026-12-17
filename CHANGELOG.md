@@ -1,5 +1,6 @@
-# 0.7.2-beta.1-7in.22 (fork) — 17 December 2026
+# 0.7.2-beta.1-7in.23 (fork) — 17 December 2026
 
+- Send view: the gallery is no longer a picture source there; it stays under the settings view.
 - Picture browser always opens with the picture on the frame in the middle. It could open on the first stored picture when the card was laid out after it got its data (opening the app, a restart, returning from another view): the layout scroll was taken as a swipe. Centring now waits until the card has a size, scrolls caused by the card itself are ignored, and the picture on the frame is always in the list, also one not sent from Home Assistant.
 
 # 0.7.2-beta.1-7in.21 (fork) — 17 December 2026

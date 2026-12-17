@@ -344,7 +344,7 @@ class FrameUploadCard extends HTMLElement {
 :host([data-view]) .body{padding:16px;display:flex;flex-direction:column;gap:12px}
 :host([data-view]) .body>*{margin:0}
 :host([data-view]) .frame-label,:host([data-view]) #frame,:host([data-view]) .modes,:host([data-view]) .connection-note,:host([data-view]) .browse,:host([data-view]) .showing,:host([data-view]) .intro,:host([data-view]) .describe,:host([data-view]) #description,:host([data-view]) .generate,:host([data-view]) .generation,:host([data-view]) .or-upload,:host([data-view]) input[type=file],:host([data-view]) .notification-state,:host([data-view]) .frame-result:empty{display:none!important}
-:host([data-view="send"]) .repair,:host([data-view="send"]) .archive,:host([data-view="send"]) .repair-result,:host([data-view="send"]) .bin-controls,:host([data-view="send"]) .mount,:host([data-view="send"]) .notification-controls,:host([data-view="send"]) .connection-state,:host([data-view="send"]) .gallery-save,:host([data-view="send"]) .gallery-import,:host([data-view="send"]) #gallery-name,:host([data-view="send"]) label[for="gallery-name"],:host([data-view="send"]) .gallery-items small{display:none!important}
+:host([data-view="send"]) .repair,:host([data-view="send"]) .archive,:host([data-view="send"]) .repair-result,:host([data-view="send"]) .bin-controls,:host([data-view="send"]) .mount,:host([data-view="send"]) .notification-controls,:host([data-view="send"]) .connection-state,:host([data-view="send"]) .gallery-save,:host([data-view="send"]) .gallery-import,:host([data-view="send"]) #gallery-name,:host([data-view="send"]) label[for="gallery-name"],:host([data-view="send"]) .gallery-section{display:none!important}
 :host([data-view="settings"]) .orient,:host([data-view="settings"]) .orientation-note,:host([data-view="settings"]) .preview,:host([data-view="settings"]) .send,:host([data-view="settings"]) .send-progress-wrap,:host([data-view="settings"]) .override-confirm,:host([data-view="settings"]) .replace-confirm,:host([data-view="settings"]) .result,:host([data-view="settings"]) .colour-help{display:none!important}
 :host([data-view]) button{border-radius:24px;min-height:44px;padding:0 18px;touch-action:manipulation}
 :host([data-view]) .send{width:100%;height:52px;font-weight:600;font-size:1.05em}
@@ -377,14 +377,9 @@ class FrameUploadCard extends HTMLElement {
     if(view==='send'){
       body.insertAdjacentHTML('afterbegin',`<div class="v-step">1 · Choose a picture</div>
 <button class="v-src v-photo"><span class="v-ic">${icon('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>')}</span><span><b>Photo or file</b><small>From your photos, camera or a folder</small></span><span class="v-go">›</span></button>
-<button class="v-src v-gallery"><span class="v-ic">${icon('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>')}</span><span><b>From the gallery</b><small>Pictures saved in Home Assistant</small></span><span class="v-go">›</span></button>
 <button class="v-src v-claude" disabled><span class="v-ic">${icon('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>')}</span><span><b>Describe it to Claude</b><small>Type an idea and get a picture</small></span><span class="v-later">Later</span></button>
 <div class="v-step">2 · Choose the frame</div>${frames}<div class="v-step">3 · Check and send</div>`);
       root.querySelector('.v-photo').onclick=()=>root.querySelector('input[type=file]').click();
-      root.querySelector('.v-gallery').onclick=()=>{const g=root.querySelector('.gallery-section');g.open=true;g.scrollIntoView({behavior:'smooth',block:'start'})};
-      root.querySelector('.gallery-section summary').textContent='Gallery';
-      // Picking a gallery picture jumps back up to the frame choice and preview.
-      root.querySelector('.gallery-items').addEventListener('click',()=>setTimeout(()=>root.querySelector('.v-step:nth-of-type(2)')?.scrollIntoView({behavior:'smooth'}),0));
     }else{
       body.insertAdjacentHTML('afterbegin',`${frames}
 <div class="v-row"><span>Connection<small>How pictures reach this frame</small></span><select class="v-mode" aria-label="Connection"><option value="local">Bluetooth</option><option value="hybrid">Prefer Bluetooth</option><option value="wifi">Wi-Fi only</option></select></div>`);
