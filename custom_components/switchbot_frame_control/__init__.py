@@ -183,14 +183,18 @@ class Manager:
     def showing_changed(self):
         return self.__dict__.get('_showing_changed')
 
+    def browse_order(self):
+        """Pictures sent from Home Assistant, in the order Previous/Next steps through them."""
+        data=getattr(self,'data',None) or {}
+        return sorted(set((data.get('local_art_uploads') or {}).values())-set(data.get('baby_indices') or []))
+
     def neighbour_slot(self,direction):
         """Slot the Previous/Next arrow would select, predicted without a connection.
 
         Same order as step_image with scope 'uploads': pictures this integration
         sent, sorted by slot, wrapping around, notification picture skipped.
         """
-        data=getattr(self,'data',None) or {}
-        order=sorted(set((data.get('local_art_uploads') or {}).values())-set(data.get('baby_indices') or []))
+        order=self.browse_order()
         if not order:return None
         current=self.showing_slot()[0]
         if current in order:return order[(order.index(current)+(1 if direction=='next' else -1))%len(order)]
@@ -225,6 +229,7 @@ class Manager:
              'displayed_slot':(getattr(self,'advert',None) or {}).get('displayed_slot'),
              'showing_slot':self.showing_slot()[0],'showing_source':self.showing_slot()[1],
              'preview_slots':sorted(getattr(self,'preview_slots',None) or ()),
+             'stored_slots':self.browse_order(),
              'baby_picture_stored':bool(self.data['baby_indices']),
              'baby_notification_active':self.desired(),
              'manual_baby_active':bool(self.data.get('manual_baby')),

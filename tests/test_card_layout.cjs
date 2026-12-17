@@ -38,7 +38,7 @@ class Canvas {
 const document={createElement:tag=>tag==='canvas'?new Canvas():element()};
 function element(){return {value:'',textContent:'',style:{},dataset:{},files:[],hidden:false,disabled:false,setAttribute(){},removeAttribute(){},replaceChildren(){},append(){}};}
 let Card;
-vm.runInNewContext(source,{HTMLElement:class{},customElements:{get(){return undefined;},define(name,cls){Card=cls;}},document,
+vm.runInNewContext(source,{HTMLElement:class{},customElements:{get(){return undefined;},define(name,cls){if(name==='frame-upload-card')Card=cls;}},document,
   window:{customCards:[]},atob,console,URL,Blob,setInterval:()=>1,clearInterval:()=>{},setTimeout,clearTimeout});
 function fixture(id='example_frame'){
   const card=Object.create(Card.prototype),nodes=new Map();

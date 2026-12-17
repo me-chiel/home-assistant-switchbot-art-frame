@@ -1,3 +1,8 @@
+# 0.7.2-beta.1-7in.17 (fork) — 17 December 2026
+
+- **Picture browser card** (`custom:frame-browser-card`, `frame_id` required; optional `name`, `height`). Swipe (or use ‹ ›) through the pictures sent from Home Assistant that are stored on an AI Art Frame 2, showing their exact e-ink renderings; swiping happens only on the phone or tablet, no Bluetooth. **Show on frame** selects the chosen slot. Opens on the picture the frame shows and marks it "On the frame now"; slots without a rendering can still be chosen.
+- The control sensor has a `stored_slots` attribute: the uploads in Previous/Next order.
+
 # 0.7.2-beta.1-7in.16 (fork) — 13 December 2026
 
 - **Previous picture / Next picture image entities** per AI Art Frame 2. They show the exact rendering of the slot the Previous/Next arrow would select (pictures sent from Home Assistant, in slot order, wrapping, notification picture skipped), predicted without a Bluetooth connection (`source: predicted`). Pictures deleted in the SwitchBot app can make the prediction wrong until the next arrow press; the frame's own report stays authoritative for Now showing.

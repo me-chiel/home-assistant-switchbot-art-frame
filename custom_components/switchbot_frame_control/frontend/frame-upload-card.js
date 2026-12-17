@@ -684,3 +684,123 @@ class FrameUploadCard extends HTMLElement {
 customElements.define('frame-upload-card',FrameUploadCard);
 window.customCards=window.customCards||[];
 window.customCards.push({type:'frame-upload-card',name:'Frame picture upload',description:'Art Frame 1 and 2: Bluetooth controls and optional Wi-Fi/cloud delivery.'});
+
+// Swipe through the pictures stored on one AI Art Frame 2 and choose one.
+// Swiping only happens on this device (no Bluetooth); "Show on frame" selects the slot.
+class FrameBrowserCard extends HTMLElement{
+  setConfig(config){
+    if(!config||!config.frame_id)throw new Error('frame_id is required');
+    this.config=config;this.slotsKey=null;this.index=0;this.loaded=new Map();this.busy=false;this.message='';
+    if(this.shadowRoot)this.build();
+  }
+  getCardSize(){return 6}
+  getGridOptions(){return {columns:12,rows:'auto',min_columns:4}}
+  set hass(hass){this._hass=hass;if(!this.shadowRoot){this.attachShadow({mode:'open'});this.build()}this.update()}
+  sensor(){return this._hass?.states?.['sensor.'+this.config.frame_id+'_control']}
+  q(s){return this.shadowRoot.querySelector(s)}
+  build(){
+    this.shadowRoot.innerHTML=`<style>
+:host{display:block}ha-card{overflow:hidden}
+.head{display:flex;align-items:center;gap:8px;padding:10px 12px 4px;font-weight:500}
+.head .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.count{color:var(--secondary-text-color);font-size:.9em;font-variant-numeric:tabular-nums}
+.track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain}
+.track::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;position:relative;display:flex;align-items:center;justify-content:center;height:var(--frame-browser-height,300px);box-sizing:border-box;padding:4px 12px}
+.slide img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25);-webkit-user-drag:none;user-select:none}
+.slide img[hidden]{display:none}
+.empty{color:var(--secondary-text-color);text-align:center;font-size:.9em;padding:0 16px}
+.tag{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--primary-color);color:var(--text-primary-color,#fff);font-size:.75em;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.tag[hidden]{display:none}
+.bar{display:flex;align-items:center;gap:8px;padding:6px 12px 12px}
+.bar button{font:inherit;border:none;border-radius:18px;cursor:pointer;height:36px}
+.arrow{width:36px;background:var(--secondary-background-color);color:var(--primary-text-color);font-size:1.2em}
+.choose{flex:1;background:var(--primary-color);color:var(--text-primary-color,#fff);font-weight:500}
+.bar button:disabled{opacity:.45;cursor:default}
+.msg{padding:0 12px 10px;font-size:.85em;color:var(--secondary-text-color)}.msg[data-error="true"]{color:var(--error-color)}.msg:empty{display:none}
+</style><ha-card><div class="head"><span class="name"></span><span class="count"></span></div>
+<div class="track" role="listbox" aria-label="Stored pictures"></div>
+<div class="bar"><button class="arrow prev" aria-label="Previous picture">‹</button><button class="choose">Show on frame</button><button class="arrow next" aria-label="Next picture">›</button></div>
+<div class="msg" aria-live="polite"></div></ha-card>`;
+    if(this.config?.height)this.style.setProperty('--frame-browser-height',this.config.height);
+    const track=this.q('.track');
+    track.addEventListener('scroll',()=>{clearTimeout(this.scrollTimer);this.scrollTimer=setTimeout(()=>this.settle(),60)},{passive:true});
+    this.q('.prev').addEventListener('click',()=>this.go(this.index-1));
+    this.q('.next').addEventListener('click',()=>this.go(this.index+1));
+    this.q('.choose').addEventListener('click',()=>this.choose());
+    this.slotsKey=null;
+  }
+  update(){
+    const a=this.sensor()?.attributes||{};
+    this.slots=(a.stored_slots||[]).slice();this.previews=new Set(a.preview_slots||[]);this.showing=a.showing_slot;
+    this.q('.name').textContent=this.config.name||a.friendly_name||this.config.frame_id;
+    const key=this.slots.join(',')+'|'+[...this.previews].sort().join(',');
+    if(key!==this.slotsKey){
+      const keep=this.slots[this.index],first=this.slotsKey===null;this.slotsKey=key;this.renderSlides();
+      const start=first||!this.slots.includes(keep)?Math.max(0,this.slots.indexOf(this.showing)):this.slots.indexOf(keep);
+      this.go(start,false);
+    }
+    this.refresh();
+  }
+  renderSlides(){
+    const track=this.q('.track');track.innerHTML='';
+    if(!this.slots.length){const s=document.createElement('div');s.className='slide';s.innerHTML='<div class="empty">No pictures sent from Home Assistant are stored on this frame yet.</div>';track.appendChild(s);return}
+    for(const slot of this.slots){
+      const s=document.createElement('div');s.className='slide';s.setAttribute('role','option');s.dataset.slot=slot;
+      s.innerHTML=`<span class="tag" hidden>On the frame now</span><img alt="Stored picture, slot ${slot}" draggable="false" hidden><div class="empty">${this.previews.has(slot)?'Loading…':`No preview for slot ${slot}<br>(sent before previews existed — you can still show it)`}</div>`;
+      track.appendChild(s);
+    }
+  }
+  go(i,smooth=true){
+    if(!this.slots.length){this.refresh();return}
+    i=(i+this.slots.length)%this.slots.length;this.index=i;
+    const track=this.q('.track'),slide=track.children[i];
+    if(slide)track.scrollTo({left:slide.offsetLeft,behavior:smooth?'smooth':'auto'});
+    this.loadAround();this.refresh();
+  }
+  settle(){
+    const track=this.q('.track');if(!track.clientWidth)return;
+    const i=Math.round(track.scrollLeft/track.clientWidth);
+    if(i!==this.index&&i>=0&&i<this.slots.length){this.index=i;this.message='';this.loadAround();this.refresh()}
+  }
+  loadAround(){for(const d of [0,1,-1,2])this.load((this.index+d+this.slots.length)%this.slots.length)}
+  slideFor(slot){return [...this.q('.track').children].find(s=>Number(s.dataset.slot)===slot)}
+  paint(slot){
+    const slide=this.slideFor(slot),url=this.loaded.get(slot);if(!slide||!url)return;
+    const img=slide.querySelector('img'),empty=slide.querySelector('.empty');
+    if(img.getAttribute('src')===url)return;
+    img.onload=()=>{img.hidden=false;empty.hidden=true};
+    img.onerror=()=>{img.hidden=true;empty.hidden=false;empty.textContent='Could not display this preview'};
+    img.setAttribute('src',url);
+  }
+  async load(i){
+    const slot=this.slots[i];if(slot===undefined||!this.previews.has(slot))return;
+    if(this.loaded.has(slot)){this.paint(slot);return}
+    this.loaded.set(slot,null);  // in flight
+    try{
+      const r=await this._hass.fetchWithAuth(`/api/switchbot_frame_control/showing/${this.config.frame_id}/${slot}`);
+      if(!r.ok)throw new Error(String(r.status));
+      this.loaded.set(slot,URL.createObjectURL(await r.blob()));this.paint(slot);
+    }catch(e){
+      this.loaded.delete(slot);
+      const empty=this.slideFor(slot)?.querySelector('.empty');if(empty)empty.textContent='Preview not available right now';
+    }
+  }
+  refresh(){
+    const n=this.slots.length,slot=this.slots[this.index],on=slot!==undefined&&slot===this.showing;
+    this.q('.count').textContent=n?`${this.index+1} / ${n}`:'';
+    [...this.q('.track').children].forEach(s=>{const t=s.querySelector('.tag');if(t)t.hidden=Number(s.dataset.slot)!==this.showing});
+    const c=this.q('.choose');c.disabled=!n||on||!!this.busy;c.textContent=this.busy?'Showing…':on?'On the frame now':'Show on frame';
+    this.q('.prev').disabled=this.q('.next').disabled=n<2;
+    const m=this.q('.msg');m.textContent=this.message;m.dataset.error=String(!!this.error);
+  }
+  async choose(){
+    const slot=this.slots[this.index];if(slot===undefined||this.busy)return;
+    this.busy=true;this.error=false;this.message='Connecting over Bluetooth…';this.refresh();
+    try{await this._hass.callService('switchbot_frame_control','select_image',{frame_id:this.config.frame_id,index:slot});this.message='The frame is refreshing; e-ink takes about half a minute.'}
+    catch(e){this.error=true;this.message=e?.message||'The frame did not respond'}
+    finally{this.busy=false;this.refresh()}
+  }
+}
+if(!customElements.get('frame-browser-card'))customElements.define('frame-browser-card',FrameBrowserCard);
+window.customCards.push({type:'frame-browser-card',name:'Frame picture browser',description:'AI Art Frame 2: swipe through stored pictures and choose one to show.'});

@@ -49,3 +49,7 @@ class NowShowingImageTests(unittest.IsolatedAsyncioTestCase):
   seen=[];m.add_showing_listener(lambda:seen.append(1))
   m.preview_slots={4091};m.notify_showing();self.assertEqual(len(seen),1)  # a neighbour's rendering arrived
   self.assertEqual(await nxt.async_image(),b'next');self.assertEqual(await prev.async_image(),b'next')
+
+ def test_browse_order_lists_uploads_in_step_order_without_the_notification_picture(self):
+  m=self.manager();m.data={'baby_indices':[4093],'local_art_uploads':{'a':4092,'b':4084,'c':4093}}
+  self.assertEqual(m.browse_order(),[4084,4092]);m.data={};self.assertEqual(m.browse_order(),[])
