@@ -1,3 +1,7 @@
+# 0.7.2-beta.1-7in.26 (fork) — 17 December 2026
+
+- Describe it to Claude: a progress indicator while Claude works (animated bar, three steps: Idea sent → Claude draws → Picture ready, elapsed seconds with the usual duration), and a composition hint in the drawing instructions. The model is the Claude AI Task's own setting in Home Assistant (Anthropic integration); use Sonnet or better, and allow enough output tokens (16,000) for a full drawing.
+
 # 0.7.2-beta.1-7in.25 (fork) — 17 December 2026
 
 - **Describe it to Claude** (send view): type an idea; Home Assistant's Claude AI Task (`ai_task.generate_data`, first `ai_task` entity named Claude/Anthropic, or `claude_entity` in the card config) draws a simple SVG illustration sized for the frame's orientation, in flat colours the 6-colour panel shows well. The browser removes anything that is not drawing (scripts, event handlers, links, images, external references), renders it to a JPEG and hands it to the normal preview and send flow. **Another version** draws again.

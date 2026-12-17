@@ -368,7 +368,14 @@ class FrameUploadCard extends HTMLElement {
 .v-src:disabled{opacity:.6;cursor:default}
 .v-claude-panel{display:flex;flex-direction:column;gap:8px}.v-claude-panel[hidden]{display:none}
 .v-prompt{margin:0!important;min-height:84px!important}.v-prompt-label{font-size:.9em;color:var(--secondary-text-color)}
-.v-draw{height:48px;font-weight:600}.v-draw-status{margin:0;color:var(--secondary-text-color);font-size:.9em}.v-draw-status:empty{display:none}.v-draw-status[data-error="true"]{color:var(--error-color,#b3261e)}
+.v-draw{height:48px;font-weight:600}
+.v-progress{display:flex;flex-direction:column;gap:6px}.v-progress[hidden]{display:none}
+.v-bar{height:10px;border-radius:5px;overflow:hidden;background:var(--divider-color,#3a3d46)}
+.v-bar-fill{height:100%;width:35%;border-radius:inherit;background:var(--primary-color);animation:v-run 1.4s ease-in-out infinite}
+@keyframes v-run{from{transform:translateX(-110%)}to{transform:translateX(300%)}}
+@media(prefers-reduced-motion:reduce){.v-bar-fill{animation:none;width:100%;opacity:.5}}
+.v-steps{display:flex;justify-content:space-between;font-size:.8em;color:var(--secondary-text-color)}
+.v-s::before{content:'○ '}.v-s[data-on="done"]{color:var(--primary-text-color)}.v-s[data-on="done"]::before{content:'● '}.v-s[data-on="now"]{color:var(--primary-color);font-weight:600}.v-s[data-on="now"]::before{content:'◐ '}.v-draw-status{margin:0;color:var(--secondary-text-color);font-size:.9em}.v-draw-status:empty{display:none}.v-draw-status[data-error="true"]{color:var(--error-color,#b3261e)}
 .v-frames{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
 .v-frame{display:flex!important;flex-direction:column;align-items:center;gap:6px;padding:10px!important;border-radius:14px!important;background:transparent!important;color:var(--primary-text-color)!important;border:2px solid var(--divider-color)!important;outline:none!important}
 .v-frame[aria-pressed="true"]{border-color:var(--primary-color)!important;background:rgba(3,169,244,.08)!important}
@@ -383,7 +390,7 @@ class FrameUploadCard extends HTMLElement {
       body.insertAdjacentHTML('afterbegin',`<div class="v-step">1 · Choose a picture</div>
 <button class="v-src v-photo"><span class="v-ic">${icon('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>')}</span><span><b>Photo or file</b><small>From your photos, camera or a folder</small></span><span class="v-go">›</span></button>
 <button class="v-src v-claude" aria-expanded="false"><span class="v-ic">${icon('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>')}</span><span><b>Describe it to Claude</b><small>Type an idea, Claude draws a simple picture</small></span><span class="v-go">›</span></button>
-<div class="v-claude-panel" hidden><label class="v-prompt-label" for="v-prompt">What should Claude draw?</label><textarea id="v-prompt" class="v-prompt" rows="3" maxlength="600" placeholder="A fox sleeping under the moon, calm night colours"></textarea><button class="v-draw">Draw it</button><p class="v-draw-status" role="status" aria-live="polite"></p></div>
+<div class="v-claude-panel" hidden><label class="v-prompt-label" for="v-prompt">What should Claude draw?</label><textarea id="v-prompt" class="v-prompt" rows="3" maxlength="600" placeholder="A fox sleeping under the moon, calm night colours"></textarea><button class="v-draw">Draw it</button><div class="v-progress" hidden><div class="v-bar" role="progressbar" aria-label="Claude is drawing"><div class="v-bar-fill"></div></div><div class="v-steps"><span class="v-s" data-s="1">Idea sent</span><span class="v-s" data-s="2">Claude draws</span><span class="v-s" data-s="3">Picture ready</span></div></div><p class="v-draw-status" role="status" aria-live="polite"></p></div>
 <div class="v-step">2 · Choose the frame</div>${frames}<div class="v-step">3 · Check and send</div>`);
       root.querySelector('.v-photo').onclick=()=>root.querySelector('input[type=file]').click();
       const claude=root.querySelector('.v-claude'),panel=root.querySelector('.v-claude-panel');
@@ -446,6 +453,7 @@ Rules:
 - Fill the whole canvas, starting with a full-size background shape.
 - The frame shows only black, white, red, yellow, blue and green, so use flat fills in mostly these colours: #111111, #FFFFFF, #D7261E, #F4CF1A, #1F4E9C, #2F8A3E, plus a few lighter tints of them where useful.
 - Bold, simple shapes and clear outlines, like a poster or a children's book illustration. Large areas of colour, little fine detail.
+- Take care with proportions and composition: one clear subject that is recognisable at a glance, with a simple setting around it.
 - No gradients, filters, masks, patterns, images, text, fonts, scripts, animation or external links.
 - Keep it under 400 shapes.`;
   }
@@ -486,11 +494,15 @@ Rules:
     if(!idea){status.textContent='Describe what Claude should draw first.';return}
     const entity=this.claudeEntity();
     if(!entity){status.dataset.error='true';status.textContent='No Claude AI Task found. Add the Anthropic integration in Home Assistant first.';return}
-    const {w,h,scale}=this.claudeSize(),started=Date.now();
-    button.disabled=true;send.disabled=true;this.clearSendFeedback?.();
-    const tick=setInterval(()=>{status.textContent=`Claude is drawing… ${Math.floor((Date.now()-started)/1000)} s`},1000);status.textContent='Claude is drawing…';
+    const {w,h,scale}=this.claudeSize(),started=Date.now(),progress=root.querySelector('.v-progress');
+    const step=n=>{for(const el of root.querySelectorAll('.v-s'))el.dataset.on=Number(el.dataset.s)<n?'done':Number(el.dataset.s)===n?'now':''};
+    button.disabled=true;send.disabled=true;this.clearSendFeedback?.();progress.hidden=false;step(1);
+    let phase='Sending your idea to Claude…';
+    const show=()=>{const t=Math.floor((Date.now()-started)/1000);status.textContent=`${phase} ${t} s${t<60?' · usually 20–60 s':''}`};
+    show();const tick=setInterval(show,1000);setTimeout(()=>{if(phase.startsWith('Sending')){phase='Claude is drawing…';step(2)}},1500);
     try{
       const result=await this._hass.callService('ai_task','generate_data',{task_name:'Art frame drawing',entity_id:entity,instructions:FrameUploadCard.claudeInstructions(idea,w,h)},undefined,false,true);
+      phase='Turning the drawing into a picture…';step(3);show();
       const reply=result?.response?.data;
       const svg=this.cleanSvg(FrameUploadCard.extractSvg(typeof reply==='string'?reply:JSON.stringify(reply)),w,h);
       const jpeg=await this.svgToJpeg(svg,w,h,scale);
@@ -500,7 +512,7 @@ Rules:
       status.textContent='Here it is. Send it to the frame, or press Another version.';button.textContent='Another version';
       root.querySelector('.v-step:nth-of-type(2)')?.scrollIntoView({behavior:'smooth',block:'start'});
     }catch(error){status.dataset.error='true';status.textContent=error?.message||'Claude could not draw this. Try again.'}
-    finally{clearInterval(tick);button.disabled=false}
+    finally{clearInterval(tick);button.disabled=false;progress.hidden=true}
   }
   // Each frame button shows the picture that is on that frame now.
   async frameThumb(img,id,slot,has){
