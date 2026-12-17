@@ -1,3 +1,7 @@
+# 0.7.2-beta.1-7in.19 (fork) — 17 December 2026
+
+- Picture browser on iPhone/iPad: previews appeared only after the first swipe, because WebKit postponed loading of undisplayed images. Pictures waiting to load are now transparent instead of `display:none`, and already-complete pictures are detected.
+
 # 0.7.2-beta.1-7in.18 (fork) — 17 December 2026
 
 - Picture browser: pictures load through a Home Assistant signed address (`auth/sign_path`), falling back to an authenticated fetch; a failure now says why instead of staying on "Loading…". Larger touch targets (48 px buttons).

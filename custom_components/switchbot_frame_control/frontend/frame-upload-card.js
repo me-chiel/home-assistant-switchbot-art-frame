@@ -707,9 +707,10 @@ class FrameBrowserCard extends HTMLElement{
 .track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior-x:contain}
 .track::-webkit-scrollbar{display:none}
 .slide{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;position:relative;display:flex;align-items:center;justify-content:center;height:var(--frame-browser-height,300px);box-sizing:border-box;padding:4px 12px}
-.slide img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25);-webkit-user-drag:none;user-select:none}
-.slide img[hidden]{display:none}
-.empty{color:var(--secondary-text-color);text-align:center;font-size:.9em;padding:0 16px}
+.slide img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25);-webkit-user-drag:none;user-select:none;opacity:1;transition:opacity .2s}
+/* Not display:none: iOS Safari may postpone loading (and onload) of undisplayed images until the page scrolls. */
+.slide img[hidden]{display:block;opacity:0;position:absolute;width:1px;height:1px;pointer-events:none}
+.empty{color:var(--secondary-text-color);text-align:center;font-size:.9em;padding:0 16px}.empty[hidden]{display:none}
 .tag{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--primary-color);color:var(--text-primary-color,#fff);font-size:.75em;padding:2px 8px;border-radius:10px;white-space:nowrap}
 .tag[hidden]{display:none}
 .bar{display:flex;align-items:center;gap:10px;padding:8px 12px 14px}
@@ -769,9 +770,14 @@ class FrameBrowserCard extends HTMLElement{
     const slide=this.slideFor(slot),url=this.loaded.get(slot);if(!slide||!url)return;
     const img=slide.querySelector('img'),empty=slide.querySelector('.empty');
     if(img.getAttribute('src')===url)return;
-    img.onload=()=>{img.hidden=false;empty.hidden=true};
+    const done=()=>{img.hidden=false;empty.hidden=true};
+    img.onload=done;
     img.onerror=()=>{img.hidden=true;empty.hidden=false;empty.textContent='Could not display this preview';this.loaded.delete(slot)};
+    img.loading='eager';img.decoding='async';
     img.setAttribute('src',url);
+    // Cached pictures can be complete before onload is attached (WebKit); check explicitly.
+    if(img.complete&&img.naturalWidth)done();
+    else if(img.decode)img.decode().then(done,()=>{});
   }
   async imageUrl(slot){
     // A signed address lets the <img> load the picture directly, the way Home Assistant
