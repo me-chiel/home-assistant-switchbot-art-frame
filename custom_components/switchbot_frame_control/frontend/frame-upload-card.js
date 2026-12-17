@@ -831,6 +831,8 @@ class FrameBrowserCard extends HTMLElement{
     if(this.config?.height)this.style.setProperty('--frame-browser-height',this.config.height);
     const track=this.q('.track');
     track.addEventListener('scroll',()=>{clearTimeout(this.scrollTimer);this.scrollTimer=setTimeout(()=>this.settle(),60)},{passive:true});
+    for(const ev of ['touchstart','wheel','pointerdown'])track.addEventListener(ev,()=>{this.touched=true;this.programmatic=0},{passive:true});
+    if(window.ResizeObserver){this.resizer?.disconnect();this.resizer=new ResizeObserver(()=>{if(this.pendingCenter||!this.touched)this.center(false)});this.resizer.observe(track)}
     // Tap a side thumbnail to bring it to the middle.
     track.addEventListener('click',e=>{const s=e.target.closest?.('.slide');const i=s?[...track.children].indexOf(s):-1;if(i>=0&&i!==this.index)this.go(i)});
     this.q('.choose').addEventListener('click',()=>this.choose());
@@ -843,7 +845,9 @@ class FrameBrowserCard extends HTMLElement{
   }
   update(){
     const a=this.sensor()?.attributes||{};
-    this.slots=(a.stored_slots||[]).slice();this.previews=new Set(a.preview_slots||[]);this.showing=a.showing_slot;
+    this.showing=a.showing_slot;this.previews=new Set(a.preview_slots||[]);
+    // The picture on the frame is always in the list, also one not sent from Home Assistant.
+    this.slots=[...new Set([...(a.stored_slots||[]),...(Number.isInteger(this.showing)?[this.showing]:[])])].sort((x,y)=>x-y);
     this.q('.name').textContent=this.config.name||a.friendly_name||this.config.frame_id;
     const key=this.slots.join(',')+'|'+[...this.previews].sort().join(',');
     if(key!==this.slotsKey){
@@ -868,11 +872,22 @@ class FrameBrowserCard extends HTMLElement{
   go(i,smooth=true){
     if(!this.slots.length){this.refresh();return}
     i=Math.max(0,Math.min(this.slots.length-1,i));this.index=i;
-    const track=this.q('.track'),slide=track.children[i];
-    if(slide)track.scrollTo({left:slide.offsetLeft-(track.clientWidth-slide.clientWidth)/2,behavior:smooth?'smooth':'auto'});
-    this.loadAround();this.refresh();
+    this.center(smooth);this.loadAround();this.refresh();
   }
+  // Scroll the active slide to the middle. Before the card has a size (just opened,
+  // a hidden view, a restart) this waits for the ResizeObserver instead, and swipe
+  // detection stays off, so a layout scroll can never select another picture.
+  center(smooth=false){
+    const track=this.q('.track'),slide=track.children[this.index];
+    if(!slide||!track.clientWidth||!slide.clientWidth){this.pendingCenter=true;return}
+    this.pendingCenter=false;this.programmatic=Date.now();
+    track.scrollTo({left:slide.offsetLeft-(track.clientWidth-slide.clientWidth)/2,behavior:smooth?'smooth':'auto'});
+  }
+  connectedCallback(){if(this.shadowRoot&&this.slots?.length)requestAnimationFrame(()=>this.center(false))}
   settle(){
+    if(this.pendingCenter)return;
+    // Ignore the scroll that our own centring causes (smooth scrolling takes a moment).
+    if(Date.now()-(this.programmatic||0)<700&&!this.touched)return;
     const track=this.q('.track'),w=track.children[0]?.clientWidth;if(!w)return;
     const i=Math.round(track.scrollLeft/w);
     if(i!==this.index&&i>=0&&i<this.slots.length){this.index=i;this.message='';this.loadAround();this.refresh()}
