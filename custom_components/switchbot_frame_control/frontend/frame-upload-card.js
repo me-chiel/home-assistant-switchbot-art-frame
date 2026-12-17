@@ -889,13 +889,13 @@ class FrameBrowserCard extends HTMLElement{
 .track::-webkit-scrollbar{display:none}
 /* The centre slide is the picture; its neighbours peek in at either side as small thumbnails. */
 .slide{flex:0 0 54%;scroll-snap-align:center;scroll-snap-stop:always;position:relative;display:flex;align-items:center;justify-content:center;height:var(--frame-browser-height,260px);box-sizing:border-box;padding:8px 4px;cursor:pointer}
-.slide img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.35);-webkit-user-drag:none;user-select:none;transition:transform .25s,opacity .25s}
+.slide img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.35);-webkit-user-drag:none;user-select:none;transition:transform .15s ease-out,opacity .15s ease-out}
 .slide:not(.active) img,.slide:not(.active) .empty{transform:scale(.38);opacity:.55}
 .slide.before img,.slide.before .empty{transform-origin:right center}
 .slide.after img,.slide.after .empty{transform-origin:left center}
 /* Not display:none: iOS Safari may postpone loading (and onload) of undisplayed images until the page scrolls. */
 .slide img[hidden]{display:block;opacity:0;position:absolute;width:1px;height:1px;pointer-events:none}
-.empty{color:var(--secondary-text-color);text-align:center;font-size:.85em;padding:12px;border:1.5px dashed var(--divider-color,#555);border-radius:6px;transition:transform .25s,opacity .25s}.empty[hidden]{display:none}
+.empty{color:var(--secondary-text-color);text-align:center;font-size:.85em;padding:12px;border:1.5px dashed var(--divider-color,#555);border-radius:6px;transition:transform .15s ease-out,opacity .15s ease-out}.empty[hidden]{display:none}
 .tag{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:var(--primary-color);color:var(--text-primary-color,#fff);font-size:.72em;font-weight:600;padding:3px 9px;border-radius:10px;white-space:nowrap;z-index:1}
 .tag[hidden],.slide:not(.active) .tag{display:none}
 .stage{position:relative}
@@ -917,7 +917,12 @@ class FrameBrowserCard extends HTMLElement{
 <div class="msg" aria-live="polite"></div></ha-card>`;
     if(this.config?.height)this.style.setProperty('--frame-browser-height',this.config.height);
     const track=this.q('.track');
-    track.addEventListener('scroll',()=>{clearTimeout(this.scrollTimer);this.scrollTimer=setTimeout(()=>this.settle(),60)},{passive:true});
+    // Pick the picture in the middle while the finger is still moving (iOS sends its last
+    // scroll event only after the momentum has fully stopped, which felt like a delay).
+    track.addEventListener('scroll',()=>{
+      if(!this.scrollFrame)this.scrollFrame=requestAnimationFrame(()=>{this.scrollFrame=0;this.settle(true)});
+      clearTimeout(this.scrollTimer);this.scrollTimer=setTimeout(()=>this.settle(),60)},{passive:true});
+    track.addEventListener('scrollend',()=>this.settle(),{passive:true});
     for(const ev of ['touchstart','wheel','pointerdown'])track.addEventListener(ev,()=>{this.touched=true;this.programmatic=0},{passive:true});
     if(window.ResizeObserver){this.resizer?.disconnect();this.resizer=new ResizeObserver(()=>{if(this.pendingCenter||!this.touched)this.center(false)});this.resizer.observe(track)}
     // Tap a side thumbnail to bring it to the middle.
@@ -971,13 +976,14 @@ class FrameBrowserCard extends HTMLElement{
     track.scrollTo({left:slide.offsetLeft-(track.clientWidth-slide.clientWidth)/2,behavior:smooth?'smooth':'auto'});
   }
   connectedCallback(){if(this.shadowRoot&&this.slots?.length)requestAnimationFrame(()=>this.center(false))}
-  settle(){
+  settle(live=false){
     if(this.pendingCenter)return;
     // Ignore the scroll that our own centring causes (smooth scrolling takes a moment).
     if(Date.now()-(this.programmatic||0)<700&&!this.touched)return;
     const track=this.q('.track'),w=track.children[0]?.clientWidth;if(!w)return;
     const i=Math.round(track.scrollLeft/w);
-    if(i!==this.index&&i>=0&&i<this.slots.length){this.index=i;this.message='';this.loadAround();this.refresh()}
+    if(i!==this.index&&i>=0&&i<this.slots.length){this.index=i;this.message='';if(!live)this.loadAround();this.refresh()}
+    if(live&&i===this.index)this.loadAround();
   }
   loadAround(){for(const d of [0,1,-1,2,-2]){const i=this.index+d;if(i>=0&&i<this.slots.length)this.load(i)}}
   slideFor(slot){return [...this.q('.track').children].find(s=>Number(s.dataset.slot)===slot)}

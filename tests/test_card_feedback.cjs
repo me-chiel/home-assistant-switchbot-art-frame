@@ -75,3 +75,4 @@ test('Claude drawing: the SVG is taken out of the reply and the instructions fix
  const text=Card.claudeInstructions('a fox',600,800);assert.match(text,/a fox/);assert.match(text,/viewBox="0 0 600 800"/);assert.match(text,/No gradients/);
  const c=Object.create(Card.prototype);c._hass={states:{'ai_task.google_ai_task':{attributes:{friendly_name:'Google AI Task'}},'ai_task.home_claude_ai_task':{attributes:{friendly_name:'Claude AI Task'}}}};c.config={};
  assert.equal(c.claudeEntity(),'ai_task.home_claude_ai_task');c.config={claude_entity:'ai_task.other'};assert.equal(c.claudeEntity(),'ai_task.other')});
+test('picture browser enlarges the next picture while the swipe is still moving',()=>{const b=browserSetup({stored_slots:[1,2,3],preview_slots:[],showing_slot:1});b.update();b.touched=true;const track=b.q('.track');track.children[0].clientWidth=100;track.scrollLeft=104;b.settle(true);assert.equal(b.index,1)});
