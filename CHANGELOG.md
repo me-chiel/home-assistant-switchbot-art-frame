@@ -1,3 +1,7 @@
+# 0.7.2-beta.1-7in.30 (fork) — 18 December 2026
+
+- Fix: after sending or selecting a picture, Now showing and the picture browser kept showing the previous picture, because the frame goes on advertising its old slot for a while and the advertisement always won. The newer of the two now wins: Home Assistant's confirmed selection holds until the frame advertises a slot change made after it (for example a change in the SwitchBot app).
+
 # 0.7.2-beta.1-7in.29 (fork) — 17 December 2026
 
 - **Wall scene** (send view): One frame | Wall scene. A wall scene spreads one picture (photo, Claude or ChatGPT) over all frames as if seen through windows in the wall, at the same real-world scale on every frame. Drag to move it, slider to zoom; **Send to all frames** sends each frame its own cut-out in turn through the normal send, with a status per frame. The AIs get the wall's shape and are told where the gaps are.

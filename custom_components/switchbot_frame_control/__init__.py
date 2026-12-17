@@ -512,7 +512,7 @@ class Manager:
                     await frame.show(index)
                     if not self.mode_matches(await frame.mode_info(),index):raise FrameError('Frame did not confirm selection')
                     self.last_transport='Bluetooth';self.last_storage_verified=True
-                    if isinstance(getattr(self,'data',None),dict):self.data['shown_index']=index
+                    if isinstance(getattr(self,'data',None),dict):self.mark_shown(index)
                 else:
                     if self.config.get('model')=='frame1':await self.client.refresh_image(index)
                     else:await self.client.show(index,self.config.get('model','frame2'))
@@ -539,7 +539,7 @@ class Manager:
                 for old in sorted(path.parent.glob('*.png'),key=lambda f:f.stat().st_mtime)[:-100]:old.unlink(missing_ok=True)
                 return self.scan_previews()
             self.preview_slots=await self.hass.async_add_executor_job(write)
-            self.data['shown_index']=slot
+            self.mark_shown(slot)
         except Exception as error:
             __import__('logging').getLogger('custom_components.switchbot_frame_control').warning(
                 'Could not store the picture preview for %s slot %s: %s',self.frame_id,slot,error)
@@ -557,10 +557,19 @@ class Manager:
             __import__('logging').getLogger('custom_components.switchbot_frame_control').warning(
                 'Could not list picture previews for %s: %s',self.frame_id,error)
 
+    def mark_shown(self,slot):
+        """Home Assistant just selected or sent this slot (and the frame confirmed it)."""
+        self.data['shown_index']=slot;self._shown_at=time.time()
+
     def showing_slot(self):
-        """Slot on screen: the frame's own advertisement first, else the last slot Home Assistant selected."""
+        """Slot on screen: whichever is newer, the frame's advertisement or Home Assistant's own selection.
+
+        The frame keeps advertising its previous picture for a while after a change, so an
+        advertisement only wins once it reports a slot change made after Home Assistant's selection
+        (for example a change in the SwitchBot app)."""
         advert=getattr(self,'advert',None) or {}
-        if advert.get('displayed_slot') is not None and time.time()-advert.get('seen',0)<6*3600:return advert['displayed_slot'],'frame'
+        if (advert.get('displayed_slot') is not None and time.time()-advert.get('seen',0)<6*3600
+                and advert.get('changed',0)>=self.__dict__.get('_shown_at',0)):return advert['displayed_slot'],'frame'
         known=self.data.get('shown_index')
         return (known,'home_assistant') if known is not None else (None,None)
 
@@ -574,7 +583,9 @@ class Manager:
         parsed=parse_frame_advertisement(mfr_data,self.config.get('model','frame2'))
         if not parsed:return False
         previous=getattr(self,'advert',None) or {}
-        self.advert={**parsed,'rssi':rssi,'seen':time.time()}
+        now=time.time()
+        changed=now if previous.get('displayed_slot')!=parsed.get('displayed_slot') else previous.get('changed',now)
+        self.advert={**parsed,'rssi':rssi,'seen':now,'changed':changed}
         if all(previous.get(k)==parsed.get(k) for k in ('battery','battery_charging','displayed_slot')):return False
         battery,charging=self.advert_entities()
         self.hass.states.async_set(battery,parsed['battery'],{'friendly_name':self.name+' Battery','device_class':'battery',
@@ -626,7 +637,7 @@ class Manager:
                 if not self.mode_matches(await frame.mode_info(),index):raise FrameError('Frame did not confirm selection')
             self.last_transport='Bluetooth';self.last_storage_verified=True
             self.browse={'position':position+1,'count':len(order),'index':index,'scope':scope}
-            self.data['shown_index']=index
+            self.mark_shown(index)
             self.last_action=f'Showing stored picture {position+1} of {len(order)}'
             self.publish('art_selected')
             # Keep the selection across a Home Assistant restart ('Now showing' fallback).

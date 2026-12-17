@@ -53,3 +53,10 @@ class NowShowingImageTests(unittest.IsolatedAsyncioTestCase):
  def test_browse_order_lists_uploads_in_step_order_without_the_notification_picture(self):
   m=self.manager();m.data={'baby_indices':[4093],'local_art_uploads':{'a':4092,'b':4084,'c':4093}}
   self.assertEqual(m.browse_order(),[4084,4092]);m.data={};self.assertEqual(m.browse_order(),[])
+
+ def test_a_stale_advertisement_does_not_hide_the_picture_home_assistant_just_selected(self):
+  m=self.manager();m.data={'shown_index':4083};m.advert={'displayed_slot':4083,'seen':time.time(),'changed':time.time()-60}
+  self.assertEqual(m.showing_slot(),(4083,'frame'))
+  m.mark_shown(4080);self.assertEqual(m.showing_slot(),(4080,'home_assistant'),'the old advertisement must not win')
+  m.advert={'displayed_slot':4083,'seen':time.time(),'changed':m._shown_at-1};self.assertEqual(m.showing_slot()[0],4080)
+  m.advert={'displayed_slot':4091,'seen':time.time(),'changed':time.time()+1};self.assertEqual(m.showing_slot(),(4091,'frame'),'a later change on the frame wins')

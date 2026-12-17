@@ -103,8 +103,8 @@ class ShowingTests(unittest.IsolatedAsyncioTestCase):
    path=m.preview_path(4086);self.assertTrue(path.is_file());self.assertEqual(oct(os.stat(path).st_mode&0o777),'0o600')
    self.assertEqual(m.showing_slot(),(4086,'home_assistant'))
    self.assertEqual(m.preview_slots,{4086});await m.load_previews();self.assertEqual(m.preview_slots,{4086})
-   m.advert={'displayed_slot':4093,'seen':time.time()};self.assertEqual(m.showing_slot(),(4093,'frame'))
-   m.advert={'displayed_slot':4093,'seen':time.time()-7*3600};self.assertEqual(m.showing_slot(),(4086,'home_assistant'))
+   m.advert={'displayed_slot':4093,'seen':time.time(),'changed':time.time()+1};self.assertEqual(m.showing_slot(),(4093,'frame'))
+   m.advert={'displayed_slot':4093,'seen':time.time()-7*3600,'changed':time.time()+1};self.assertEqual(m.showing_slot(),(4086,'home_assistant'))
  async def test_bad_buffer_never_fails_delivery(self):
   import tempfile
   with tempfile.TemporaryDirectory() as tmp:
