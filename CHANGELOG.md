@@ -1,3 +1,8 @@
+# 0.7.2-beta.1-7in.25 (fork) — 17 December 2026
+
+- **Describe it to Claude** (send view): type an idea; Home Assistant's Claude AI Task (`ai_task.generate_data`, first `ai_task` entity named Claude/Anthropic, or `claude_entity` in the card config) draws a simple SVG illustration sized for the frame's orientation, in flat colours the 6-colour panel shows well. The browser removes anything that is not drawing (scripts, event handlers, links, images, external references), renders it to a JPEG and hands it to the normal preview and send flow. **Another version** draws again.
+- Fix: the send preview was drawn into the hidden Now showing picture (the card used the first `<img>`), so no preview appeared; it now targets the preview element explicitly.
+
 # 0.7.2-beta.1-7in.24 (fork) — 17 December 2026
 
 - Settings view: Reconnect after reset asks "Reconnect this frame now?" with Yes / No first.

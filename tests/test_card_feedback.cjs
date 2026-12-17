@@ -69,3 +69,9 @@ test('picture browser always includes and opens on the picture on the frame, eve
 test('picture browser waits for a size before centring and ignores layout scrolls meanwhile',()=>{const b=browserSetup({stored_slots:[1,2,3],preview_slots:[],showing_slot:3});const track=b.q('.track');track.clientWidth=0;b.update();assert.equal(b.index,2);assert.equal(b.pendingCenter,true);
  track.scrollLeft=0;b.settle();assert.equal(b.index,2,'a scroll before layout must not pick picture 1')});
 test('settings view asks before reconnecting',()=>{assert.ok(source.indexOf('this.applyView();this.updateStatus();')>source.indexOf(".repair').onclick=()=>this.repair()"),'views must be applied after the default button actions');assert.match(source,/repair\.onclick=\(\)=>\{ask\.hidden=false;repair\.hidden=true\}/);assert.match(source,/v-yes'\)\.onclick=\(\)=>\{ask\.hidden=true;repair\.hidden=false;this\.repair\(\)\}/)});
+test('Claude drawing: the SVG is taken out of the reply and the instructions fix size and colours',()=>{
+ assert.equal(Card.extractSvg('Sure!\n```svg\n<svg width="1"><rect/></svg>\n```'),'<svg width="1"><rect/></svg>');
+ assert.throws(()=>Card.extractSvg('I cannot draw that'),/did not return a drawing/);
+ const text=Card.claudeInstructions('a fox',600,800);assert.match(text,/a fox/);assert.match(text,/viewBox="0 0 600 800"/);assert.match(text,/No gradients/);
+ const c=Object.create(Card.prototype);c._hass={states:{'ai_task.google_ai_task':{attributes:{friendly_name:'Google AI Task'}},'ai_task.home_claude_ai_task':{attributes:{friendly_name:'Claude AI Task'}}}};c.config={};
+ assert.equal(c.claudeEntity(),'ai_task.home_claude_ai_task');c.config={claude_entity:'ai_task.other'};assert.equal(c.claudeEntity(),'ai_task.other')});

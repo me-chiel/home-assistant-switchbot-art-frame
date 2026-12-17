@@ -152,7 +152,7 @@ class FrameUploadCard extends HTMLElement {
     const file=this.shadowRoot.querySelector('input').files[0],result=this.shadowRoot.querySelector('.result'),send=this.shadowRoot.querySelector('.send');
     this.clearSendFeedback();this.releaseDecodedSource();if(this.previewURL)URL.revokeObjectURL(this.previewURL);
     this.generatedData=null;this.sourceURL=null;this.previewURL=null;this.preparedSource=false;
-    send.disabled=true;this.shadowRoot.querySelector('img').style.display='none';
+    send.disabled=true;this.shadowRoot.querySelector('img.preview').style.display='none';
     this.shadowRoot.querySelector('.override-confirm').hidden=true;this.shadowRoot.querySelector('.replace-confirm').hidden=true;
     if(!file){result.textContent='';return;}
     if(file.size>64*1024*1024){result.textContent='Choose an original picture smaller than 64 MB. Home Assistant will resize it before previewing.';return;}
@@ -366,11 +366,13 @@ class FrameUploadCard extends HTMLElement {
 .v-ic{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(3,169,244,.15);color:var(--primary-color);flex:0 0 auto}
 .v-go{color:var(--secondary-text-color);font-size:1.4em}.v-later{font-size:.75em;font-weight:600;color:var(--secondary-text-color);border:1px solid var(--divider-color);border-radius:8px;padding:2px 7px}
 .v-src:disabled{opacity:.6;cursor:default}
+.v-claude-panel{display:flex;flex-direction:column;gap:8px}.v-claude-panel[hidden]{display:none}
+.v-prompt{margin:0!important;min-height:84px!important}.v-prompt-label{font-size:.9em;color:var(--secondary-text-color)}
+.v-draw{height:48px;font-weight:600}.v-draw-status{margin:0;color:var(--secondary-text-color);font-size:.9em}.v-draw-status:empty{display:none}.v-draw-status[data-error="true"]{color:var(--error-color,#b3261e)}
 .v-frames{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
 .v-frame{display:flex!important;flex-direction:column;align-items:center;gap:6px;padding:10px!important;border-radius:14px!important;background:transparent!important;color:var(--primary-text-color)!important;border:2px solid var(--divider-color)!important;outline:none!important}
 .v-frame[aria-pressed="true"]{border-color:var(--primary-color)!important;background:rgba(3,169,244,.08)!important}
-.v-thumb{width:72px;height:96px;border-radius:6px;object-fit:contain;display:block!important;margin:0!important;background:var(--secondary-background-color,rgba(127,127,127,.12))}
-.v-thumb:not([src]){visibility:hidden}
+.v-thumb{width:72px;height:96px;border-radius:6px;display:block;background:var(--secondary-background-color,rgba(127,127,127,.12)) center/contain no-repeat}
 .v-frame small{color:var(--secondary-text-color)}
 .v-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;border-bottom:1px solid var(--divider-color)}
 .v-row small{display:block;color:var(--secondary-text-color)}
@@ -380,9 +382,13 @@ class FrameUploadCard extends HTMLElement {
     if(view==='send'){
       body.insertAdjacentHTML('afterbegin',`<div class="v-step">1 · Choose a picture</div>
 <button class="v-src v-photo"><span class="v-ic">${icon('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>')}</span><span><b>Photo or file</b><small>From your photos, camera or a folder</small></span><span class="v-go">›</span></button>
-<button class="v-src v-claude" disabled><span class="v-ic">${icon('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>')}</span><span><b>Describe it to Claude</b><small>Type an idea and get a picture</small></span><span class="v-later">Later</span></button>
+<button class="v-src v-claude" aria-expanded="false"><span class="v-ic">${icon('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>')}</span><span><b>Describe it to Claude</b><small>Type an idea, Claude draws a simple picture</small></span><span class="v-go">›</span></button>
+<div class="v-claude-panel" hidden><label class="v-prompt-label" for="v-prompt">What should Claude draw?</label><textarea id="v-prompt" class="v-prompt" rows="3" maxlength="600" placeholder="A fox sleeping under the moon, calm night colours"></textarea><button class="v-draw">Draw it</button><p class="v-draw-status" role="status" aria-live="polite"></p></div>
 <div class="v-step">2 · Choose the frame</div>${frames}<div class="v-step">3 · Check and send</div>`);
       root.querySelector('.v-photo').onclick=()=>root.querySelector('input[type=file]').click();
+      const claude=root.querySelector('.v-claude'),panel=root.querySelector('.v-claude-panel');
+      claude.onclick=()=>{panel.hidden=!panel.hidden;claude.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden)root.querySelector('.v-prompt').focus()};
+      root.querySelector('.v-draw').onclick=()=>this.drawWithClaude();
     }else{
       body.insertAdjacentHTML('afterbegin',`${frames}
 <div class="v-row"><span>Connection<small>How pictures reach this frame</small></span><select class="v-mode" aria-label="Connection"><option value="local">Bluetooth</option><option value="hybrid">Prefer Bluetooth</option><option value="wifi">Wi-Fi only</option></select></div>`);
@@ -407,7 +413,8 @@ class FrameUploadCard extends HTMLElement {
         box.dataset.ids=this.frames.map(f=>f.id).join(',');box.replaceChildren();
         for(const f of this.frames){
           const b=document.createElement('button');b.className='v-frame';b.dataset.id=f.id;
-          b.innerHTML='<img class="v-thumb" alt=""><span></span><small></small>';b.querySelector('span').textContent=f.name;
+          // Not an <img>: the card's own code uses the first <img> as the send preview.
+          b.innerHTML='<span class="v-thumb" aria-hidden="true"></span><span></span><small></small>';b.querySelector('span:not(.v-thumb)').textContent=f.name;
           b.onclick=()=>{const select=root.querySelector('#frame');select.value=f.id;select.onchange?.()};box.append(b);
         }
       }
@@ -415,18 +422,93 @@ class FrameUploadCard extends HTMLElement {
         const f=this.frames.find(x=>x.id===b.dataset.id),st=this._hass?.states?.[f?.status_entity]?.attributes||{};
         b.setAttribute('aria-pressed',String(b.dataset.id===this.selectedFrame));
         b.querySelector('small').textContent=Number.isInteger(st.battery)?`${st.battery_charging?'⚡ ':''}${st.battery}%`:'';
-        this.frameThumb(b.querySelector('img'),f?.id,st.showing_slot,(st.preview_slots||[]).includes(st.showing_slot));
+        this.frameThumb(b.querySelector('.v-thumb'),f?.id,st.showing_slot,(st.preview_slots||[]).includes(st.showing_slot));
       }
     }
     const mode=root.querySelector('.v-mode');if(mode&&document.activeElement!==this)mode.value=state?.attributes?.connection_mode||'local';
   }
+  // "Describe it to Claude": Claude (through Home Assistant's AI Task) draws a simple
+  // SVG; the browser cleans it, renders it to a JPEG and hands it to the normal send flow.
+  claudeEntity(){
+    const ids=Object.keys(this._hass?.states||{}).filter(id=>id.startsWith('ai_task.'));
+    return this.config?.claude_entity||ids.find(id=>/claude|anthropic/i.test(id+' '+(this._hass.states[id].attributes?.friendly_name||'')))||null;
+  }
+  claudeSize(){
+    const portrait=this.shadowRoot.querySelector('#orientation')?.value==='portrait';
+    return portrait?{w:600,h:800,scale:2}:{w:800,h:600,scale:2};
+  }
+  static claudeInstructions(idea,w,h){
+    return `Draw this idea as one SVG illustration for a colour e-ink photo frame: ${idea}
+
+Rules:
+- Reply with only the SVG code, starting with <svg and ending with </svg>. No explanation, no code fences.
+- Root element: <svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">.
+- Fill the whole canvas, starting with a full-size background shape.
+- The frame shows only black, white, red, yellow, blue and green, so use flat fills in mostly these colours: #111111, #FFFFFF, #D7261E, #F4CF1A, #1F4E9C, #2F8A3E, plus a few lighter tints of them where useful.
+- Bold, simple shapes and clear outlines, like a poster or a children's book illustration. Large areas of colour, little fine detail.
+- No gradients, filters, masks, patterns, images, text, fonts, scripts, animation or external links.
+- Keep it under 400 shapes.`;
+  }
+  static extractSvg(text){
+    const t=String(text||''),a=t.search(/<svg[\s>]/i),b=t.toLowerCase().lastIndexOf('</svg>');
+    if(a<0||b<a)throw new Error('Claude did not return a drawing. Try again or describe it differently.');
+    return t.slice(a,b+6);
+  }
+  // Keep only drawing: no scripts, links, embedded pages or images, event handlers or external references.
+  cleanSvg(text,w,h){
+    const doc=new DOMParser().parseFromString(text,'image/svg+xml'),svg=doc.documentElement;
+    if(!svg||svg.nodeName.toLowerCase()!=='svg'||doc.querySelector('parsererror'))throw new Error('Claude returned a drawing that could not be read. Try again.');
+    for(const el of [...svg.querySelectorAll('script,foreignObject,image,iframe,object,embed,a,audio,video,animate,animateMotion,animateTransform,set,feImage')])el.remove();
+    for(const el of [svg,...svg.querySelectorAll('*')]){
+      for(const attr of [...el.attributes]){
+        const name=attr.name.toLowerCase(),value=attr.value.trim().toLowerCase();
+        if(name.startsWith('on')||((name==='href'||name==='xlink:href')&&!value.startsWith('#'))||/url\(\s*['"]?(?!#)/.test(value)||value.includes('javascript:'))el.removeAttribute(attr.name);
+      }
+    }
+    for(const style of svg.querySelectorAll('style'))style.textContent=style.textContent.replace(/@import[^;]*;?/gi,'').replace(/url\(\s*['"]?(?!#)[^)]*\)/gi,'none');
+    svg.setAttribute('xmlns','http://www.w3.org/2000/svg');svg.setAttribute('width',String(w));svg.setAttribute('height',String(h));
+    if(!svg.getAttribute('viewBox'))svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+    return new XMLSerializer().serializeToString(svg);
+  }
+  async svgToJpeg(svg,w,h,scale){
+    const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+    try{
+      const img=new Image();img.decoding='async';
+      await new Promise((ok,fail)=>{img.onload=ok;img.onerror=()=>fail(new Error('The drawing could not be rendered on this device.'));img.src=url});
+      const canvas=document.createElement('canvas');canvas.width=w*scale;canvas.height=h*scale;
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const data=canvas.toDataURL('image/jpeg',0.92);canvas.width=canvas.height=0;return data.slice(data.indexOf(',')+1);
+    }finally{URL.revokeObjectURL(url)}
+  }
+  async drawWithClaude(){
+    const root=this.shadowRoot,idea=root.querySelector('.v-prompt').value.trim(),button=root.querySelector('.v-draw'),status=root.querySelector('.v-draw-status'),send=root.querySelector('.send');
+    status.dataset.error='false';
+    if(!idea){status.textContent='Describe what Claude should draw first.';return}
+    const entity=this.claudeEntity();
+    if(!entity){status.dataset.error='true';status.textContent='No Claude AI Task found. Add the Anthropic integration in Home Assistant first.';return}
+    const {w,h,scale}=this.claudeSize(),started=Date.now();
+    button.disabled=true;send.disabled=true;this.clearSendFeedback?.();
+    const tick=setInterval(()=>{status.textContent=`Claude is drawing… ${Math.floor((Date.now()-started)/1000)} s`},1000);status.textContent='Claude is drawing…';
+    try{
+      const result=await this._hass.callService('ai_task','generate_data',{task_name:'Art frame drawing',entity_id:entity,instructions:FrameUploadCard.claudeInstructions(idea,w,h)},undefined,false,true);
+      const reply=result?.response?.data;
+      const svg=this.cleanSvg(FrameUploadCard.extractSvg(typeof reply==='string'?reply:JSON.stringify(reply)),w,h);
+      const jpeg=await this.svgToJpeg(svg,w,h,scale);
+      this.generatedData=jpeg;this.preparedSource=false;
+      const file=root.querySelector('input[type=file]');if(file)file.value='';
+      this.sourceURL='data:image/jpeg;base64,'+jpeg;await this.refreshPreview();send.disabled=false;
+      status.textContent='Here it is. Send it to the frame, or press Another version.';button.textContent='Another version';
+      root.querySelector('.v-step:nth-of-type(2)')?.scrollIntoView({behavior:'smooth',block:'start'});
+    }catch(error){status.dataset.error='true';status.textContent=error?.message||'Claude could not draw this. Try again.'}
+    finally{clearInterval(tick);button.disabled=false}
+  }
   // Each frame button shows the picture that is on that frame now.
   async frameThumb(img,id,slot,has){
     const key=has?`${id}/${slot}`:'';if(img.dataset.key===key)return;img.dataset.key=key;
-    if(!has){img.removeAttribute('src');return}
+    if(!has){img.style.backgroundImage='';return}
     const path=`/api/switchbot_frame_control/showing/${id}/${slot}`;
     try{const r=this._hass.callWS?await this._hass.callWS({type:'auth/sign_path',path,expires:86400}):null;
-      if(img.dataset.key===key)img.setAttribute('src',r?.path||path)}catch(e){img.removeAttribute('src')}
+      if(img.dataset.key===key)img.style.backgroundImage=`url("${(r?.path||path).replace(/"/g,'%22')}")`}catch(e){img.style.backgroundImage=''}
   }
   async setMode(mode){
     const action=this.beginFrameAction(this.selectedFrame,'Change connection mode');
@@ -769,7 +851,7 @@ class FrameUploadCard extends HTMLElement {
   }
   async refreshPreview(){
     const version=this.previewVersion=(this.previewVersion||0)+1;
-    const send=this.shadowRoot.querySelector('.send'),img=this.shadowRoot.querySelector('img');send.disabled=true;
+    const send=this.shadowRoot.querySelector('.send'),img=this.shadowRoot.querySelector('img.preview');send.disabled=true;
     this.shadowRoot.querySelector('.override-confirm').hidden=true;this.shadowRoot.querySelector('.replace-confirm').hidden=true;this.replacement=null;img.style.display='none';
     if(!this.sourceURL){img.style.display='none';return;}
     try{
