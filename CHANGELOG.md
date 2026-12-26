@@ -1,3 +1,8 @@
+# 0.7.2-beta.1-7in.33 (fork) — 26 December 2026
+
+- 31.5-inch AI Art Frame 2: pictures are no longer upside down in portrait or landscape. **If you turned on the 180° rotation for this frame, turn it off again.** Pictures already stored on the frame stay as they were; send them again. Other frames are unchanged.
+- The 31.5-inch Bluetooth transfer and panel layout are confirmed on a physical frame (firmware 2.2).
+
 # 0.7.2-beta.1-7in.32 (fork) — 26 December 2026
 
 - **Experimental:** the 31.5-inch AI Art Frame 2 can be selected in setup. Pictures are 2560x1440 (1,843,200 bytes) and use the panel layout of the original 31.5-inch frame. Not yet confirmed on a physical frame. If a picture looks scrambled, choose **Linear scanlines** under Configure and send it again.

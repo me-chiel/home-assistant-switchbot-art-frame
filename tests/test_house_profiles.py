@@ -37,7 +37,10 @@ class Tests(unittest.TestCase):
   self.assertEqual(len(split),1843200)
   linear=native['cloud_assets'](picture(),'frame2','31.5','linear')[2]
   self.assertEqual(split,native['original_large_scanlines'](linear))
-  self.assertEqual(native['cloud_assets'](picture(),'frame2','31.5','split','rich')[2],native['cloud_assets'](picture(),'frame1','31.5')[2])
+  # The Frame 2 panel is mounted upside down: the picture's top left is the buffer's last pixel.
+  image=Image.new('RGB',(2560,1440),'white');image.paste('red',(0,0,320,180));out=io.BytesIO();image.save(out,'PNG')
+  packed=native['panel_bytes'](out.getvalue(),'linear',size='31.5')
+  self.assertEqual((packed[0],packed[-1]),(0x11,0x33))
  def test_large_strip_layout_has_an_exact_inverse(self):
   packed=bytes((i*13+((i>>5)*7))&255 for i in range(1843200))
   self.assertEqual(native['large_packed_rows'](native['original_large_scanlines'](packed)),packed)

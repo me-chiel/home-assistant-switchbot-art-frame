@@ -3,8 +3,8 @@
 The 13.3-inch layout is verified. The 7.1-inch Frame 2 has the same
 1600x1200 resolution; its controller layout is selectable ("split" like
 the 13.3-inch, or "linear" plain scanlines) until it is verified.
-The 31.5-inch Frame 2 is experimental: "split" assumes the eight controller
-strips of the original 31.5-inch frame.
+The 31.5-inch Frame 2 uses the eight controller strips of the original
+31.5-inch frame, verified on hardware, but its panel is mounted upside down.
 """
 import io
 import numpy as np
@@ -109,7 +109,7 @@ def panel_bytes(content,layout='split',colour='standard',size='13.3'):
     if colour not in COLOUR_MODES:raise ValueError('Unknown colour mode')
     with Image.open(io.BytesIO(content)) as source:
         image=ImageOps.fit(ImageOps.exif_transpose(source).convert('RGB'),(2560,1440) if size=='31.5' else (1600,1200))
-        if size!='31.5':image=image.rotate(270,expand=True)
+        image=image.rotate(180 if size=='31.5' else 270,expand=True)
     if colour=='rich':
         pixels=stucki(vendor_adjust(image),indexed=True).tobytes()
     else:
@@ -149,7 +149,7 @@ def panel_preview(data,layout='split',orientation=None):
     pixels[0::2]=packed.translate(high);pixels[1::2]=packed.translate(low)
     image=Image.frombytes('P',(2560,1440) if large else (1200,1600),bytes(pixels))
     image.putpalette([v for colour in PALETTE for v in colour])
-    if not large:image=image.transpose(Image.Transpose.ROTATE_90)
+    image=image.transpose(Image.Transpose.ROTATE_180 if large else Image.Transpose.ROTATE_90)
     if orientation:
         if orientation.get('orientation')=='portrait':image=image.transpose(Image.Transpose.ROTATE_270)
         if orientation.get('flipped'):image=image.transpose(Image.Transpose.ROTATE_180)
