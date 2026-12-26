@@ -56,7 +56,7 @@ def frame_configs(settings):
         item.setdefault('local_key_file','frame_local_private.json')
         item.setdefault('baby_image_file','frame_baby_asleep.jpg')
         size=item.get('panel_size','7.3' if item.get('model')=='frame1' else '13.3')
-        if item.get('model','frame2')=='frame2' and size not in ('13.3','7.1'):raise FrameError('Only the 13.3-inch and 7.1-inch Frame 2 profiles are supported')
+        if item.get('model','frame2')=='frame2' and size not in ('13.3','7.1','31.5'):raise FrameError('Unsupported Frame 2 size')
         if item.get('model')=='frame1' and size=='7.1':raise FrameError('The original frame has no 7.1-inch size')
         item.setdefault('panel_layout','split')
         item['panel_size']=size
@@ -772,7 +772,7 @@ class Manager:
                         if len(missing)!=1:raise FrameError('Baby image tracking needs review before restoring images')
                         if self.config.get('model')=='frame1':raise FrameError('Original-frame notification image is missing; provision it through Wi-Fi mode')
                         source=await self.read_local_baby()
-                        data=await self.hass.async_add_executor_job(panel_bytes,source,self.config.get('panel_layout','split'),self.colour_mode())
+                        data=await self.hass.async_add_executor_job(panel_bytes,source,self.config.get('panel_layout','split'),self.colour_mode(),self.config.get('panel_size','13.3'))
                         await self.wait_native_idle(frame)
                         for index in missing:await asyncio.wait_for(frame.upload_native(index,data),self.native_transfer_timeout(data))
                         indices=set(await frame.indices())
@@ -947,7 +947,7 @@ class Manager:
         raise FrameError('The picture is not stored locally and no local source was provided; no cloud download was attempted')
 
     async def prepare_panel(self,content):
-        return await self.hass.async_add_executor_job(panel_bytes,content,self.config.get('panel_layout','split'),self.colour_mode())
+        return await self.hass.async_add_executor_job(panel_bytes,content,self.config.get('panel_layout','split'),self.colour_mode(),self.config.get('panel_size','13.3'))
 
     async def art_index(self,content):
         if not self.local_key:raise FrameError('Local Bluetooth connection is required; no cloud upload was attempted')

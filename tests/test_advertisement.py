@@ -71,6 +71,12 @@ class PreviewTests(unittest.TestCase):
    self.assertEqual(image.size,(1600,1200));self.assertEqual(image.mode,'P')
    self.assertEqual(self.corners(image),((159,0,0),(0,0,255),(255,255,255)))
    self.assertEqual(len(set(image.getdata())),3)
+ def test_large_rendering_is_the_exact_inverse_of_the_panel_buffer(self):
+  native=self.load('native_image');raw=self.composed((2560,1440))
+  for layout in ('split','linear'):
+   image=native.panel_preview(native.panel_bytes(raw,layout,size='31.5'),layout)
+   self.assertEqual(image.size,(2560,1440));self.assertEqual(self.corners(image),((159,0,0),(0,0,255),(255,255,255)))
+   self.assertEqual(len(set(image.getdata())),3)
  @unittest.skipIf(homeassistant is None,'Install Home Assistant to load the card rotation path')
  def test_portrait_and_flipped_frames_render_upright_as_composed(self):
   from custom_components.switchbot_frame_control.gallery import prepare_transport
@@ -80,6 +86,9 @@ class PreviewTests(unittest.TestCase):
    transport=prepare_transport(self.composed((1200,1600)),layout,'7.1')
    image=native.panel_preview(native.panel_bytes(transport),'split',layout)
    self.assertEqual(image.size,(1200,1600));self.assertEqual(self.corners(image)[:2],((159,0,0),(0,0,255)))
+   transport=prepare_transport(self.composed((1440,2560)),layout,'31.5')
+   image=native.panel_preview(native.panel_bytes(transport,size='31.5'),'split',layout)
+   self.assertEqual(image.size,(1440,2560));self.assertEqual(self.corners(image)[:2],((159,0,0),(0,0,255)))
  def test_rejects_wrong_buffer(self):
   native=self.load('native_image')
   with self.assertRaises(ValueError):native.panel_preview(b'\x11'*10)

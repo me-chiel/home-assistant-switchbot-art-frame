@@ -20,7 +20,7 @@ class Tests(unittest.TestCase):
    for fid,model,size,mode in [('main_frame','frame2','13.3','local'),('small_frame','frame1','7.3','hybrid'),('large_frame','frame1','31.5','wifi'),('medium_frame','frame1','13.3','wifi')]]})
   self.assertEqual([(x['id'],x['panel_size'],x['connection_mode']) for x in configs[-2:]],[('large_frame','31.5','wifi'),('medium_frame','13.3','wifi')])
  def test_frame2_does_not_accept_unvalidated_size(self):
-  with self.assertRaises(ValueError):native['cloud_assets'](picture(),'frame2','31.5')
+  with self.assertRaises(ValueError):native['cloud_assets'](picture(),'frame2','7.3')
   with self.assertRaises(ValueError):native['cloud_assets'](picture(),'frame1','7.1')
  def test_frame2_small_profile_uses_full_resolution_buffer(self):
   main,thumb,split=native['cloud_assets'](picture(),'frame2','7.1')
@@ -31,6 +31,16 @@ class Tests(unittest.TestCase):
   linear=native['panel_bytes'](main,'linear')
   self.assertEqual(len(linear),960000);self.assertEqual(sorted(split),sorted(linear))
   with self.assertRaises(ValueError):native['panel_bytes'](main,'other')
+ def test_frame2_large_profile_uses_the_original_large_layout(self):
+  main,thumb,split=native['cloud_assets'](picture(),'frame2','31.5')
+  with Image.open(io.BytesIO(main)) as im:self.assertEqual(im.size,(2560,1440))
+  self.assertEqual(len(split),1843200)
+  linear=native['cloud_assets'](picture(),'frame2','31.5','linear')[2]
+  self.assertEqual(split,native['original_large_scanlines'](linear))
+  self.assertEqual(native['cloud_assets'](picture(),'frame2','31.5','split','rich')[2],native['cloud_assets'](picture(),'frame1','31.5')[2])
+ def test_large_strip_layout_has_an_exact_inverse(self):
+  packed=bytes((i*13+((i>>5)*7))&255 for i in range(1843200))
+  self.assertEqual(native['large_packed_rows'](native['original_large_scanlines'](packed)),packed)
 
 class TransferTimeoutTests(unittest.TestCase):
  def test_whole_transfer_limit_scales_with_slow_links(self):

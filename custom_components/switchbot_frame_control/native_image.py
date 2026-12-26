@@ -3,6 +3,8 @@
 The 13.3-inch layout is verified. The 7.1-inch Frame 2 has the same
 1600x1200 resolution; its controller layout is selectable ("split" like
 the 13.3-inch, or "linear" plain scanlines) until it is verified.
+The 31.5-inch Frame 2 is experimental: "split" assumes the eight controller
+strips of the original 31.5-inch frame.
 """
 import io
 import numpy as np
@@ -95,7 +97,7 @@ def pack(pixels):
     p=mapping[np.frombuffer(pixels,dtype=np.uint8)]
     return ((p[0::2]<<4)|p[1::2]).tobytes()
 
-FRAME2_SIZES=('13.3','7.1')
+FRAME2_SIZES=('13.3','7.1','31.5')
 PANEL_LAYOUTS=('split','linear')
 # 'standard': Floyd-Steinberg against ideal ink colours (original behaviour).
 # 'rich': the recovered app pipeline used for the 31.5-inch original — HSV
@@ -103,11 +105,11 @@ PANEL_LAYOUTS=('split','linear')
 # against the measured ink colours. Opt-in per frame.
 COLOUR_MODES=('standard','rich')
 
-def panel_bytes(content,layout='split',colour='standard'):
+def panel_bytes(content,layout='split',colour='standard',size='13.3'):
     if colour not in COLOUR_MODES:raise ValueError('Unknown colour mode')
     with Image.open(io.BytesIO(content)) as source:
-        image=ImageOps.fit(ImageOps.exif_transpose(source).convert('RGB'),(1600,1200))
-        image=image.rotate(270,expand=True)
+        image=ImageOps.fit(ImageOps.exif_transpose(source).convert('RGB'),(2560,1440) if size=='31.5' else (1600,1200))
+        if size!='31.5':image=image.rotate(270,expand=True)
     if colour=='rich':
         pixels=stucki(vendor_adjust(image),indexed=True).tobytes()
     else:
@@ -118,6 +120,7 @@ def panel_bytes(content,layout='split',colour='standard'):
     packed=pack(pixels)
     if layout=='linear':return packed
     if layout!='split':raise ValueError('Unknown panel layout')
+    if size=='31.5':return original_large_scanlines(packed)
     # Each half of the panel is stored as its own sequence of scanlines.
     return b''.join(packed[row*600+offset:row*600+offset+300]
                     for offset in (0,300) for row in range(1600))
@@ -129,36 +132,51 @@ def panel_preview(data,layout='split',orientation=None):
     ink codes per byte, map them to the measured ink colours and undo the
     panel rotation. With orientation ({'orientation','flipped'}) the result
     is also turned upright as composed for the wall. Returns a 6-colour
-    palette image (1600x1200 landscape, 1200x1600 portrait).
+    palette image (1600x1200 landscape, 1200x1600 portrait; 2560x1440 for the
+    31.5-inch, recognised by its buffer length).
     """
-    if len(data)!=960000:raise ValueError('Invalid Frame 2 display buffer')
-    if layout=='split':
+    large=len(data)==1843200
+    if not large and len(data)!=960000:raise ValueError('Invalid Frame 2 display buffer')
+    if layout=='split' and large:packed=large_packed_rows(data)
+    elif layout=='split':
         packed=b''.join(data[half*480000+row*300:half*480000+row*300+300]
                         for row in range(1600) for half in (0,1))
     elif layout=='linear':packed=bytes(data)
     else:raise ValueError('Unknown panel layout')
     codes={0:0,1:1,2:2,3:3,5:4,6:5}
     high=bytes(codes.get(b>>4,1) for b in range(256));low=bytes(codes.get(b&15,1) for b in range(256))
-    pixels=bytearray(1920000)
+    pixels=bytearray(len(data)*2)
     pixels[0::2]=packed.translate(high);pixels[1::2]=packed.translate(low)
-    image=Image.frombytes('P',(1200,1600),bytes(pixels))
+    image=Image.frombytes('P',(2560,1440) if large else (1200,1600),bytes(pixels))
     image.putpalette([v for colour in PALETTE for v in colour])
-    image=image.transpose(Image.Transpose.ROTATE_90)
+    if not large:image=image.transpose(Image.Transpose.ROTATE_90)
     if orientation:
         if orientation.get('orientation')=='portrait':image=image.transpose(Image.Transpose.ROTATE_270)
         if orientation.get('flipped'):image=image.transpose(Image.Transpose.ROTATE_180)
     return image
 
+LARGE_STRIPS=((0,200),(200,400),(400,600),(600,640),(640,840),(840,1040),(1040,1240),(1240,1280))
+
 def original_large_scanlines(packed):
     """31.5-inch app changeBinData31: pair rows, then eight controller strips."""
     if len(packed)!=1843200:raise ValueError('Invalid 31.5-inch display buffer')
     result=bytearray()
-    for start,end in ((0,200),(200,400),(400,600),(600,640),(640,840),(840,1040),(1040,1240),(1240,1280)):
+    for start,end in LARGE_STRIPS:
         for row in range(0,1440,2):
             for column in range(start,end):
                 a=packed[column+1280*row];b=packed[column+1280*(row+1)]
                 result.extend(((a&240)|((b&240)>>4),((a&15)<<4)|(b&15)))
     return bytes(result)
+
+def large_packed_rows(data):
+    """Exact inverse of original_large_scanlines."""
+    data=np.frombuffer(data,dtype=np.uint8);rows=np.empty((1440,1280),dtype=np.uint8);offset=0
+    for start,end in LARGE_STRIPS:
+        size=720*(end-start)*2
+        strip=data[offset:offset+size].reshape(720,end-start,2);offset+=size
+        first,second=strip[...,0],strip[...,1]
+        rows[0::2,start:end]=(first&240)|(second>>4);rows[1::2,start:end]=((first&15)<<4)|(second&15)
+    return rows.tobytes()
 
 def cloud_assets(content,model,size=None,layout='split',colour='standard'):
     """App-compatible cloud assets using an explicit panel profile.
@@ -174,7 +192,7 @@ def cloud_assets(content,model,size=None,layout='split',colour='standard'):
         out=io.BytesIO();image.save(out,'JPEG',quality=92);main=out.getvalue()
         thumb=image.copy();thumb.thumbnail((240,240));out=io.BytesIO();thumb.save(out,'JPEG',quality=80)
         thumbnail=out.getvalue()
-    if model=='frame2':native=panel_bytes(main,layout if size=='7.1' else 'split',colour)
+    if model=='frame2':native=panel_bytes(main,layout if size!='13.3' else 'split',colour,size)
     elif size=='13.3':native=panel_bytes(main)
     else:
         if size=='7.3':image=image.rotate(270,expand=True)

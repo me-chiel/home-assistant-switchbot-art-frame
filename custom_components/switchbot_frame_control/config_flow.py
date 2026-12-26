@@ -13,7 +13,7 @@ PASSWORD=selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSel
 
 def validate_details(details,model):
     size=details['panel_size'];mode=details['connection_mode']
-    if model=='frame2' and size not in ('13.3','7.1'):raise FrameError('Only the 13.3-inch and 7.1-inch Frame 2 are supported')
+    if model=='frame2' and size not in ('13.3','7.1','31.5'):raise FrameError('Unsupported Frame 2 size')
     if model=='frame1' and size not in ('7.3','13.3','31.5'):raise FrameError('Unsupported original frame size')
     if mode!='local' and not details.get('keep_cloud_login'):raise FrameError('Wi-Fi and hybrid modes require retained SwitchBot sign-in')
     if details.get('waterfall_entity') and not (details.get('use_example_image') or details.get('baby_image_file')):raise FrameError('Choose a notification picture')
@@ -69,7 +69,7 @@ class ConfigFlow(config_entries.ConfigFlow,domain=DOMAIN):
                 return self.async_create_entry(title=details['name'],data={'settings':settings,'seed':seed,'local':local})
             except FrameError:errors['base']='setup_failed'
             except Exception:errors['base']='unknown'
-        sizes=['13.3','7.1'] if frame['model']=='frame2' else ['7.3','13.3','31.5']
+        sizes=['13.3','7.1','31.5'] if frame['model']=='frame2' else ['7.3','13.3','31.5']
         return self.async_show_form(step_id='details',data_schema=vol.Schema({
             vol.Required('name',default=frame['name']):str,
             vol.Required('panel_size',default=sizes[0]):vol.In(sizes),
@@ -95,4 +95,4 @@ class OptionsFlow(config_entries.OptionsFlow):
             vol.Optional('cloudflare_account_id',default=current.get('cloudflare_account_id','')):str,
             vol.Optional('cloudflare_api_token',default=current.get('cloudflare_api_token','')):PASSWORD,
             vol.Optional('panel_layout',default=current.get('panel_layout','split')):vol.In({
-                'split':'Split halves (13.3-inch layout)','linear':'Linear scanlines (try if a 7.1-inch picture looks scrambled)'})}))
+                'split':'Standard for this frame size','linear':'Linear scanlines (try if a 7.1-inch or 31.5-inch picture looks scrambled)'})}))

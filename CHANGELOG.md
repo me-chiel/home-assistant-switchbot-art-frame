@@ -1,3 +1,8 @@
+# 0.7.2-beta.1-7in.32 (fork) — 26 December 2026
+
+- **Experimental:** the 31.5-inch AI Art Frame 2 can be selected in setup. Pictures are 2560x1440 (1,843,200 bytes) and use the panel layout of the original 31.5-inch frame. Not yet confirmed on a physical frame. If a picture looks scrambled, choose **Linear scanlines** under Configure and send it again.
+- A 31.5-inch picture is almost twice as large as a 13.3-inch or 7.1-inch one, so a Bluetooth transfer takes almost twice as long.
+
 # 0.7.2-beta.1-7in.31 (fork) — 18 December 2026
 
 - Wall scene is sent by Home Assistant: the card prepares every frame's part, hands them over together (`POST /api/switchbot_frame_control/wall`, admin only, one scene at a time, 1–4 frames, each part checked before anything is sent), and Home Assistant sends them one after another as its own background task. The phone, app or browser can be closed as soon as the parts are handed over. A failing frame does not stop the others. Each frame reports its part in a `wall_part` attribute (waiting / sending / done / error with the reason); the card shows that progress live.
