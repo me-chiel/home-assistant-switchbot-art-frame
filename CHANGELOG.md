@@ -1,3 +1,8 @@
+# 0.7.2-beta.1-7in.34 (fork) — 26 December 2026
+
+- 31.5-inch frames: pictures are sent at the full 2560 pixels. They were reduced to 2400 pixels and enlarged again, which cost some sharpness. Smaller frames are unchanged.
+- 31.5-inch AI Art Frame 2: portrait, landscape and Rich colours are confirmed on a physical frame.
+
 # 0.7.2-beta.1-7in.33 (fork) — 26 December 2026
 
 - 31.5-inch AI Art Frame 2: pictures are no longer upside down in portrait or landscape. **If you turned on the 180° rotation for this frame, turn it off again.** Pictures already stored on the frame stay as they were; send them again. Other frames are unchanged.

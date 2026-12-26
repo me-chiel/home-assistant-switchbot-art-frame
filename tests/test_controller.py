@@ -74,4 +74,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
     async def test_png_converts_to_jpeg(self):
         out=io.BytesIO();Image.new('RGBA',(30,20),(0,255,0,128)).save(out,'PNG')
         converted=ns['jpeg_bytes'](out.getvalue());self.assertTrue(converted.startswith(b'\xff\xd8'))
+        # A 31.5-inch picture (2560x1440) must reach the frame at full size.
+        out=io.BytesIO();Image.new('RGB',(2560,1440)).save(out,'PNG')
+        with Image.open(io.BytesIO(ns['jpeg_bytes'](out.getvalue()))) as large:self.assertEqual(large.size,(2560,1440))
 if __name__=='__main__':unittest.main()

@@ -114,7 +114,7 @@ def jpeg_bytes(raw):
         with Image.open(io.BytesIO(raw)) as source:
             if source.width*source.height>40_000_000: raise FrameError('Image dimensions are too large')
             source=ImageOps.exif_transpose(source).convert('RGB')
-            source.thumbnail((2400,2400))
+            source.thumbnail((2560,2560))
             output=io.BytesIO();source.save(output,'JPEG',quality=92)
             return output.getvalue()
     except (UnidentifiedImageError,OSError,Image.DecompressionBombError) as error:

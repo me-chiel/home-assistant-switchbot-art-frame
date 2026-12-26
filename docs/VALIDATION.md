@@ -19,7 +19,7 @@ The publication tree was built by an allowlist from source and synthetic tests. 
 ## Remaining beta limits
 
 - The new guided setup has not yet been installed in a second household.
-- The 31.5-inch Frame 2 is experimental. On one frame (firmware 2.2, 26 December 2026) a full Bluetooth transfer succeeded on the first attempt and the picture was complete with the `split` layout, but upside down in portrait. The 180-degree correction, landscape, Rich colours and Wi-Fi have not been confirmed on the physical screen.
+- The 31.5-inch Frame 2 is experimental. On one frame (firmware 2.2, 26 December 2026) a full Bluetooth transfer succeeded on the first attempt and the picture was complete with the `split` layout. With the 180-degree correction, portrait (Rich colours) and landscape (standard colours) were confirmed upright on the physical screen. One later transfer broke off at 96% and succeeded on the automatic second attempt; the frame's signal was weak (-88 dBm). Wi-Fi mode has not been tested on this size.
 - Original-frame new-image transfer is not local Bluetooth.
 - Social-only and additional verification-code account flows are not implemented.
 - Retained account login is required for automatic cloud reconnect; purely local entries need re-adding after a key-changing reset.
