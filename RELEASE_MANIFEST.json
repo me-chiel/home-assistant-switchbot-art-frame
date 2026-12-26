@@ -43,7 +43,7 @@
   "extras/frame_bin_reminder/schedule.py": "4da1b922214b22e08b3f7dd9974b83234e964f72865ab79694b2b6f80d27833c",
   "extras/frame_bin_reminder/services.yaml": "ee4b61565b7dee8bf927949c5cd3bbe13daffb43afbc5c3cce2258d1fe06715d",
   "hacs.json": "8210f0606c4f5b2ddd30362b29cf6ea3fb362acad1d2e7cbbad363e5682bcc1a",
-  "requirements-test.txt": "db046dbba858a089ea859b8f3d3a0cdd910661795389df4ccd8c30207133d0fa",
+  "requirements-test.txt": "b9a4678a9bfe539c18698c4bf4fbf37f6a10da2afbb7d73fb4f27af4d6b84e0c",
   "tests/test_advertisement.py": "6542b009b7939fd55f8385fd26544b2748b145c433e3e7b57fa0ccfb46c6ee5f",
   "tests/test_art_delivery.py": "b622adbb5354b0d39be17a751eb8af167dc1675a05598e2f4837f1bdfa23dfd0",
   "tests/test_bin_public_setup.py": "b8fbee0f1ec2cca4cc44b9ec8ee95e2a051937d1fd4677001c78ff6b6d0249d7",
